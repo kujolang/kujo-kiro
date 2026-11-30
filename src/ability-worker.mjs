@@ -1,3 +1,4 @@
+import { runtimeAbility, runtimeEntries } from './runtime-ability.mjs';
 import { factoryCommand, factoryEntries } from './factories.mjs';
 import { dispatchAbility } from './dispatch-ability.mjs';
 import { workcell, workcellEntries } from './workcell.mjs';
@@ -44,9 +45,9 @@ function outputFor(receipt) {
   if (receipt.ability_id === 'kujo.ability.receipts.list') return { receipts: result.receipts.map(receiptSummary) };
   const summary = { exit_code: result.exit_code };
   const payload = result.structured;
-  for (const key of ['ok', 'status', 'passed', 'failed', 'incomplete', 'verdict', 'total', 'files_changed', 'score', 'gate']) {
+  for (const key of ['ok', 'status', 'runtime_version', 'passed', 'failed', 'incomplete', 'verdict', 'total', 'files_changed', 'score', 'gate']) {
     const val = payload?.[key];
-    if (typeof val === 'number' || typeof val === 'boolean' || typeof val === 'string' && /^[a-z_-]{1,32}$/.test(val)) {
+    if (typeof val === 'number' || typeof val === 'boolean' || typeof val === 'string' && (/^[a-z_-]{1,32}$/.test(val) || key === 'runtime_version' && /^\d+\.\d+\.\d+$/.test(val))) {
       summary[key] = val;
     }
   }
@@ -69,15 +70,15 @@ async function openRuntime(request) {
   const selected = 'kujo.profile.' + config.profile;
   const workcellSource = join(config.sourceRoot, 'workcell');
   const canUseWorkcell = config.profile === 'full' && await realpath(workcellSource).catch(() => null) === workcellSource;
-  const matrix = canUseWorkcell ? JSON.parse(await boundedFile(join(root, 'manifests/abilities.json'), 1048576)) : null;
-  const workcellTools = matrix ? workcellEntries(matrix) : [];
+  const matrix = config.profile === 'full' ? JSON.parse(await boundedFile(join(root, 'manifests/abilities.json'), 1048576)) : null;
+  const workcellTools = canUseWorkcell ? workcellEntries(matrix) : [];
   const factories = config.profile === 'full' ? factoryEntries() : [];
-  const extras = [...workcellTools, ...factories];
+  const extras = [...workcellTools, ...factories, ...(matrix ? runtimeEntries(matrix) : [])];
   if (extras.length) {
     const profile = catalog.profiles.find(item => item.id === selected);
     profile.ability_ids = [...profile.ability_ids, ...extras.map(item => item.definition.id)];
     catalog.abilities.push(...extras);
-    catalog.sources.push(...[...new Set(extras.map(item => item.source))].map(id => ({ id })));
+    catalog.sources.push(...[...new Set(extras.map(item => item.source).filter(Boolean))].map(id => ({ id })));
   }
   const sources = {};
   const rows = [];
@@ -116,6 +117,7 @@ async function openRuntime(request) {
   if (workcellTools.length) {
     canonicalHandlers.workcell = (input, context) => workcell(workcellSource, runtime, workspace.path, state, input, context);
   }
+  canonicalHandlers.runtime = (input, context) => runtimeAbility(runtime, workspace.path, input, context);
   canonicalHandlers.factory = (input, context) => {
     const operation = factories.find(item => item.definition.id === context.definition.id);
     return factoryCommand(sources[operation.source].path, workspace.path, input, context);
@@ -165,7 +167,7 @@ async function main(request) {
   if (action === 'inspect') {
     const item = rows.find(entry => entry.definition.id === input.id);
     return item ? { ok: true, definition: item.definition, source: item.source || 'ability',
-      revision: request.config.revision } : failure('ability_not_exposed', 'Use an ID listed in the active profile.');
+      revision: request.config.revision, ...(item.sourceDefinition ? { source_definition: item.sourceDefinition } : {}) } : failure('ability_not_exposed', 'Use an ID listed in the active profile.');
   }
   if (action === 'receipt') {
     if (typeof input.id !== 'string' || !/^receipt-[a-f0-9-]{36}$/.test(input.id)) {

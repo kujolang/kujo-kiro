@@ -13,7 +13,7 @@ git -C /absolute/path/to/kujo-cmd checkout --detach f2c35c2d1fbbae8f26da85372e52
 
 The adapter's code and catalogs are checked against the reviewed CMD revision. Kujo's canonical projects live beneath the operator's source directory. A project that is absent from that directory stays unavailable. The source directory is trusted operator configuration. Pin its checkouts before production use. The profile and its private approval state are tied to the registered workspace. Changing the profile leaves prior receipts intact. Set `--ability-profile off` to revoke it.
 
-The profiles follow CMD's `essentials`, `review`, `ship`, and `full` inventory. The full profile can expose 38 CMD contracts, four Workcell contracts, and seven Kiro adapters to existing factory commands. It uses four compact tool schemas regardless of the profile. The original inventory remains available for discovery alongside the installed profile.
+The profiles follow CMD's `essentials`, `review`, `ship`, and `full` inventory. The full profile can expose 38 CMD contracts, four Workcell contracts, seven Kujo runtime contracts, and seven Kiro adapters to existing factory commands. It uses four compact tool schemas regardless of the profile. The original inventory remains available for discovery alongside the installed profile.
 
 ## Plan, approve and run
 
@@ -35,6 +35,7 @@ Changing the request or a hashed input invalidates the approval. Approvals expir
 
 - **Dispatch.** Validate and run a workspace workflow through the canonical engine. Kujo Kiro passes workspace-relative workflow and output paths to Dispatch and leaves its internal approval gates in place. If Dispatch requires a source directory, use its standard workspace layout at `examples/research-report/sources/`. Check the Dispatch run status separately from the invocation receipt. Source checkout and provider configuration determine which workflows can execute. The adapter strips inherited credentials and supplies no paid provider configuration.
 - **Workcell.** The full profile adds validate, inspect, doctor and run. Use a clean Git fixture and a working local Docker or Podman engine. The Kiro run binding accepts the local v1 definition with network off, a read-only root, a pre-existing image, no secrets or host integrations, and a bounded timeout. Use the upstream receipt, manifest, recovery, and verification commands to assess execution.
+- **Kujo source.** The runtime bindings check, lint, format and run Kujo files and provide language-server diagnostics and completions. The source run uses Kujo's untrusted mode and grants no host-effect capabilities. Runtime receipts wrap permissive upstream result schemas in an object for this transport.
 - **Other tools.** Eval, RunLedger, ShipCheck, Casefile, Concord, Lens, Muzzle, RAG, PackWrite, Howl and the rest of the CMD profile run through their canonical tools when installed. Browser and service operations keep their own dependencies and approvals. The [matrix](../manifests/abilities.json) marks which of the audited contracts have bindings.
 
 ## Agents and collaboration

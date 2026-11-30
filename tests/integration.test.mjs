@@ -335,7 +335,7 @@ test('canonical Ability profiles enforce approval and call canonical Dispatch, W
   const invoke = (action, input) => executeAbility(config, action, input);
   const listed = await invoke('list', {});
   assert.equal(listed.profile, 'full');
-  assert.equal(listed.abilities.length + listed.unavailable.length, 49);
+  assert.equal(listed.abilities.length + listed.unavailable.length, 56);
   const call = (id, input, invocation = 'fixture') => ({ request: { id, invocation, input }, surface: 'mcp' });
   for (const [id, input] of [['kujo.dispatch.workflow.validate', { workflow_file: 'workflow.json' }],
     ['kujo.workcell.definition.inspect', { file: 'workcell.json' }]]) {
@@ -344,6 +344,11 @@ test('canonical Ability profiles enforce approval and call canonical Dispatch, W
     assert.equal(outcome.receipt.host, 'kiro');
     assert.equal((await invoke('receipt', { id: outcome.receipt.receipt_id })).receipt.status, 'succeeded');
   }
+  const runtime = await invoke('execute', call('kujo.runtime.version.inspect', {}));
+  assert.equal(runtime.result.runtime_version, '1.10.0');
+  await writeFile(join(ctx.workspace, 'pricing.kujo'), 'print(60)\n');
+  const checked = await invoke('execute', call('kujo.runtime.source.check', { file: 'pricing.kujo' }));
+  assert.equal(checked.ok, true, JSON.stringify(checked));
   const request = call('kujo.runledger.runs.start', {
     provider: 'fixture', model: 'fixture', task: 'Kiro check', prompt_file: 'output/price.txt',
   }, 'ledger-fixture');

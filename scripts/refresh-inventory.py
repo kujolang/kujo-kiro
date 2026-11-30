@@ -50,6 +50,9 @@ def main():
         projected.update({
             "kujo.workcell.definition.validate", "kujo.workcell.definition.inspect",
             "kujo.workcell.definition.run", "kujo.workcell.runtime.doctor",
+            "kujo.runtime.version.inspect", "kujo.runtime.source.check", "kujo.runtime.source.run",
+            "kujo.hermes.format.execute", "kujo.hermes.lint.execute",
+            "kujo.hermes.lsp.complete.execute", "kujo.hermes.lsp.diagnostics.execute",
         })
         for row in [*index, *parity["abilities"]]:
             if row["kind"] == "ability" and row["id"] in projected:
