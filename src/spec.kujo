@@ -142,10 +142,13 @@ func bridge(req) {
     observed_files := {}
     stale_bindings := []
     output := []
+    acceptance := []
+    exportable := true
     bindings := req["bindings"]
     for row in parsed["rows"] {
         id := row["id"]
         evidence_inputs := []
+        if has_key(row, "ambiguous_criteria") || len(row["criteria"]) == 0 { exportable = false }
         row["design"] = matching(decisions, id)
         row["tasks"] = matching(work, id)
         completed := len(row["tasks"]) > 0
@@ -158,6 +161,9 @@ func bridge(req) {
         for criterion in row["criteria"] {
             criterion["binding_sha256"] = sha256(to_json([row["heading"], row["body"], criterion["id"]]))
             key := criterion["id"]
+            description := "[" + key + "] " + regex_replace(criterion["text"], "^[0-9]+[.)] +", "")
+            if len(description) > 2000 { exportable = false }
+            acceptance = push(acceptance, description)
             if has_key(bindings, key) && bindings[key]["binding_sha256"] == criterion["binding_sha256"] {
                 binding := bindings[key]
                 criterion["verification"] = binding["kind"]
@@ -175,7 +181,7 @@ func bridge(req) {
             updated_criteria = push(updated_criteria, criterion)
         }
         row["criteria"] = updated_criteria
-        row["fingerprint"] = sha256(to_json([slug, row["heading"], row["body"], shared, evidence_inputs]))
+        row["fingerprint"] = sha256(to_json([slug, row["heading"], row["body"], shared, req["evaluator"], evidence_inputs]))
         row["source"] = requirements_path
         row["body"] = null
         output = push(output, row)
@@ -184,7 +190,13 @@ func bridge(req) {
     for key in keys(bindings) {
         if has_key(parsed["ids"], key) == 0 || contains(key, ".") == 0 { unknown = push(unknown, key) }
     }
-    return {"ok": true, "spec": slug, "sources": [requirements_path, design_path, tasks_path],
+    contract := null
+    if exportable && len(acceptance) <= 100 {
+        contract = {"name": "Kiro specification: " + slug, "status": "draft",
+            "goal": "Satisfy the acceptance criteria in " + requirements_path + ".",
+            "likely_files": [requirements_path, design_path, tasks_path], "acceptance_criteria": acceptance}
+    }
+    return {"ok": true, "spec": slug, "kujo_spec": contract, "sources": [requirements_path, design_path, tasks_path],
         "source_fingerprint": sha256(to_json([source, design, tasks])),
         "requirements": output, "unknown_bindings": unknown, "stale_bindings": stale_bindings, "observed": observed_files,
         "eval": {"name": "kiro-" + slug, "version": "1.0.0", "stop_on_failure": false, "tests": tests}}

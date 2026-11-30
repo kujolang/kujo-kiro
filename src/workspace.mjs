@@ -95,16 +95,20 @@ export function service(bindingPath) {
       return output;
     }
     if (typeof input.spec !== 'string' || !slug.test(input.spec)) return failure('invalid_spec', 'Supply a spec folder name.');
-    const request = { input, bindings: Object.hasOwn(config.bindings, input.spec) ? config.bindings[input.spec] : {} };
+    const request = { input, evaluator: [version, runtimeVersion, evalRevision], bindings: Object.hasOwn(config.bindings, input.spec) ? config.bindings[input.spec] : {} };
     const translate = () => worker(config.runtime, 'spec.kujo', request, runtime);
     const spec = await translate();
     if (!spec.ok) return spec;
+    if (operation === 'export-spec') {
+      return spec.kujo_spec || failure('manual_translation_required', 'Spec export requires unambiguous numbered criteria for each requirement.');
+    }
     if (operation === 'contract') return { ok: true, spec: spec.spec, eval: spec.eval, unknown_bindings: spec.unknown_bindings, stale_bindings: spec.stale_bindings };
     const latest = await specReceipts(directory, spec.spec, workspaceId);
     if (operation === 'status') {
       return { ok: true, spec: spec.spec, sources: spec.sources, source_fingerprint: spec.source_fingerprint,
         unknown_bindings: spec.unknown_bindings, stale_bindings: spec.stale_bindings,
-        requirements: spec.requirements.map(row => classify(row, latest.get(row.id))) };
+        requirements: spec.requirements.filter(row => !input.requirement || row.id === input.requirement)
+          .map(row => classify(row, latest.get(row.id))) };
     }
     if (operation !== 'verify') throw new Error('Unsupported operation.');
     if (!config.eval) return failure('eval_missing', 'Configure the pinned canonical Eval sources in operator setup.');

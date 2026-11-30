@@ -7,7 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-REFERENCE = "90fbd74"
+REFERENCE = "90fbd747ac78c3eeb161934b33de0db7a138b0ef"
 DEST = Path(__file__).resolve().parents[1] / "manifests"
 
 

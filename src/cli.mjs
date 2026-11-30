@@ -21,7 +21,10 @@ const optional = async (path, limit = 131072, own = false) => {
 async function directory(path, mode = 0o755) {
   try { await mkdir(path, { mode }); }
   catch (error) { if (error.code !== 'EEXIST') throw error; }
-  if (await realpath(path) !== path || !(await stat(path)).isDirectory()) throw new Error('Directory is unsafe.');
+  const info = await stat(path);
+  if (await realpath(path) !== path || !info.isDirectory() || info.uid !== process.getuid() || (info.mode & 0o022)) {
+    throw new Error('Configuration directories must be local, operator-owned, and protected against other users writing.');
+  }
 }
 
 async function atomic(path, before, data, mode = 0o600) {
@@ -65,7 +68,7 @@ async function assets(values, path) {
       if (!slug.test(values.spec || '')) throw new Error('Hooks require an explicit --spec folder.');
       const command = [process.execPath, entry('cli.mjs'), 'hook-check', '--binding', path, '--spec', values.spec].map(bashQuote).join(' ');
       const data = { version: 'v1', hooks: [{ name: 'kujo-' + trigger, trigger, timeout: 12,
-        ...(['PostFileSave', 'PostFileCreate'].includes(trigger) ? { matcher: '[/\\\\]specs[/\\\\][^/\\\\]+[/\\\\](requirements|design|tasks)\\.md$' } : {}),
+        ...(['PostFileSave', 'PostFileCreate'].includes(trigger) ? { matcher: '[/\\\\]specs[/\\\\]' + values.spec + '[/\\\\](requirements|design|tasks)\\.md$' } : {}),
         action: { type: 'command', command } }] };
       files.push(['hooks', 'kujo-' + trigger.toLowerCase() + '.json', Buffer.from(json(data))]);
     }
@@ -97,6 +100,10 @@ async function configure(mode, values) {
     await directory(join(workspace.path, '.kiro'));
     await directory(join(workspace.path, '.kiro', 'settings'));
     const before = await optional(mcp);
+    if (before) {
+      const info = await stat(mcp);
+      if (info.uid !== process.getuid() || (info.mode & 0o022)) throw new Error('Kiro MCP configuration must be operator-owned and protected from writes by other users.');
+    }
     const document = before ? JSON.parse(before) : { mcpServers: {} };
     if (!object(document) || !object(document.mcpServers)) throw new Error('Expected a strict JSON Kiro MCP configuration with mcpServers.');
     const changes = [];
@@ -179,7 +186,7 @@ async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === '--help') {
     console.log('kujo-kiro install|uninstall --workspace PATH [--kujo PATH] [--eval PATH] [--policy PATH]\n' +
-      'kujo-kiro doctor|status|contract|verify|evidence --binding PATH [--spec ID] [--requirement ID] [--id RECEIPT]');
+      'kujo-kiro doctor|status|contract|export-spec|verify|evidence --binding PATH [--spec ID] [--requirement ID] [--id RECEIPT]');
     return;
   }
   const { values } = parseArgs({ args, options: Object.fromEntries([
@@ -189,7 +196,7 @@ async function main() {
     console.log(json(await configure(command, values)).trimEnd());
     return;
   }
-  if (!['doctor', 'status', 'contract', 'verify', 'evidence', 'hook-check'].includes(command)) throw new Error('Unknown command.');
+  if (!['doctor', 'status', 'contract', 'export-spec', 'verify', 'evidence', 'hook-check'].includes(command)) throw new Error('Unknown command.');
   const operation = command === 'hook-check' ? 'status' : command;
   let result;
   try { result = await service(values.binding)(operation, { spec: values.spec, requirement: values.requirement, id: values.id }); }

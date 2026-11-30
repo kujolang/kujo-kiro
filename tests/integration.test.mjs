@@ -1,0 +1,310 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { test } from 'node:test';
+import { digest, root, run, validatePolicy } from '../src/runtime.mjs';
+
+const kujo = process.env.KUJO_BIN || spawnSync('/bin/sh', ['-c', 'command -v kujo'], { encoding: 'utf8' }).stdout.trim();
+const canonicalEval = await realpath(process.env.KUJO_EVAL || join(root, '..', 'eval'));
+const cli = join(root, 'src/cli.mjs');
+const nativeSpec = '.kiro/specs/pricing';
+
+async function fixture(t, setup = []) {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'kujo-kiro-')));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const workspace = join(dir, 'workspace');
+  const state = join(dir, 'state');
+  await cp(join(root, 'examples/pricing'), workspace, { recursive: true });
+  await mkdir(state, { mode: 0o700 });
+  const args = ['--workspace', workspace, '--state-directory', state];
+  const command = (...extra) => spawnSync(process.execPath, [cli, ...extra], { encoding: 'utf8' });
+  const install = (...extra) => command('install', ...args, ...extra);
+  const result = install('--kujo', kujo, '--eval', canonicalEval, ...setup);
+  assert.equal(result.status, 0, result.stderr);
+  const { binding, evidence } = JSON.parse(result.stdout);
+  const execute = (operation, extra = []) => {
+    const result = command(operation, '--binding', binding, '--spec', 'pricing', ...extra);
+    assert.equal(result.stderr, '');
+    return JSON.parse(result.stdout);
+  };
+  return { workspace, state, binding, evidence, execute, install, uninstall: () => command('uninstall', ...args) };
+}
+
+async function bind(ctx, entries) {
+  const { requirements } = ctx.execute('status');
+  const criteria = Object.fromEntries(requirements.flatMap(row => row.criteria.map(item => [item.id, item.binding_sha256])));
+  const pricing = Object.fromEntries(Object.entries(entries)
+    .map(([id, entry]) => [id, { ...entry, binding_sha256: criteria[id] }]));
+  const policy = join(ctx.state, 'policy.json');
+  await writeFile(policy, JSON.stringify({ pricing }), { mode: 0o600 });
+  const result = ctx.install('--policy', policy);
+  assert.equal(result.status, 0, result.stderr);
+}
+
+const price = { kind: 'file_sha256', path: 'output/price.txt', expected: digest('USD 60\n') };
+const status = ctx => ctx.execute('status').requirements;
+
+test('reads native requirements and links design decisions and tasks using source lines', async t => {
+  const ctx = await fixture(t);
+  const rows = status(ctx);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].criteria[0].line, 9);
+  assert.equal(rows[0].criteria[0].id, '1.1');
+  assert.equal(rows[0].criteria[0].text, undefined);
+  assert.equal(rows[0].design[0].line, 3);
+  assert.equal(rows[0].tasks[0].checked, true);
+  assert.equal(rows[0].status, 'implemented_unverified');
+  assert.equal(rows[2].ambiguous_criteria, true);
+});
+
+test('canonical Eval proves only a reviewed criterion, and stores an inspectable receipt', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price, '2.1': { kind: 'executable_test' }, '2.2': { kind: 'human_review' } });
+  const plan = ctx.execute('contract');
+  assert.deepEqual(plan.eval.tests, [{ check: 'file_sha256', name: '1.1', params: { expected: price.expected, path: price.path } }]);
+  const receipt = ctx.execute('verify');
+  assert.equal(receipt.record.requirements[0].results['1.1'], 'passed');
+  assert.equal(receipt.sha256, digest(JSON.stringify(receipt.record)));
+  assert.equal(receipt.record.checks[0].observed_sha256, price.expected);
+  assert.deepEqual(status(ctx).map(row => row.status), ['verified', 'awaiting_approval', 'unimplemented']);
+  assert.equal(ctx.execute('verify').code, 'no_checks');
+  assert.deepEqual(ctx.execute('evidence', ['--id', receipt.record.id]), receipt);
+  const result = ctx.execute('hook-check');
+  assert.equal(result.source, 'kiro_hook_observation');
+  assert.equal(result.states.verified, 1);
+});
+
+test('wrong bytes cause failure even when the task checkbox is checked', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price });
+  await writeFile(join(ctx.workspace, price.path), 'USD 75\n');
+  assert.equal(ctx.execute('verify').record.requirements[0].results['1.1'], 'failed');
+  assert.equal(status(ctx)[0].status, 'verification_failed');
+  assert.equal(status(ctx)[0].implementation, 'implemented_unverified');
+});
+
+test('changed requirement needs operator rebind and preserves unrelated evidence', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price, '2.1': price });
+  const first = ctx.execute('verify');
+  const path = join(ctx.workspace, nativeSpec, 'requirements.md');
+  await writeFile(path, (await readFile(path, 'utf8')).replace('approved price bytes', 'approved decimal price bytes'));
+  assert.deepEqual(ctx.execute('status').stale_bindings, ['1.1']);
+  assert.deepEqual(status(ctx).slice(0, 2).map(row => row.status), ['verification_stale', 'partially_verified']);
+  assert.equal(ctx.execute('verify').code, 'no_checks');
+  await bind(ctx, { '1.1': price, '2.1': price });
+  const second = ctx.execute('verify');
+  assert.deepEqual(second.record.requirements.map(row => row.id), ['1']);
+  assert.equal(status(ctx)[1].receipt_id, first.record.id);
+});
+
+test('shared design edits invalidate linked evidence, checkbox-only edits preserve it', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price });
+  ctx.execute('verify');
+  const taskFile = join(ctx.workspace, nativeSpec, 'tasks.md');
+  await writeFile(taskFile, (await readFile(taskFile, 'utf8')).replace('[x]', '[ ]'));
+  assert.equal(status(ctx)[0].status, 'verified');
+  const design = join(ctx.workspace, nativeSpec, 'design.md');
+  await writeFile(design, (await readFile(design, 'utf8')) + '\n## Changed\n');
+  assert.equal(status(ctx)[0].status, 'verification_stale');
+});
+
+test('symlinked spec files and duplicate identifiers fail closed', async t => {
+  const ctx = await fixture(t);
+  const path = join(ctx.workspace, nativeSpec, 'requirements.md');
+  const contents = await readFile(path, 'utf8');
+  await writeFile(path, contents + '\n### Requirement 1: Duplicate\n');
+  assert.equal(ctx.execute('status').code, 'duplicate_requirement');
+  const elsewhere = join(ctx.state, 'outside.md');
+  await writeFile(elsewhere, contents);
+  await rm(path);
+  await symlink(elsewhere, path);
+  assert.equal(ctx.execute('status').code, 'spec_read_failed');
+  assert.equal(ctx.execute('status', ['--spec', '../pricing']).code, 'invalid_spec');
+});
+
+test('missing or symlinked evidence inputs cannot pass a digest check', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price });
+  const path = join(ctx.workspace, price.path);
+  await rm(path);
+  assert.equal(ctx.execute('verify').record.requirements[0].results['1.1'], 'blocked');
+  const elsewhere = join(ctx.state, 'outside.txt');
+  await writeFile(elsewhere, 'USD 60\n');
+  await symlink(elsewhere, path);
+  assert.equal(ctx.execute('verify', ['--requirement', '1']).record.requirements[0].results['1.1'], 'blocked');
+});
+
+test('unsupported criteria, credentials and paths fail policy admission', () => {
+  for (const entry of [
+    { ...price, path: '../price' }, { ...price, path: 'notes/secret.txt' },
+    { ...price, path: '.git/config' }, { ...price, path: 'a;do-something' },
+    { ...price, path: 'notes/private.pem' }, { kind: 'shell', command: 'echo hi' },
+  ]) {
+    assert.throws(() => validatePolicy({ pricing: { '1.1': { ...entry, binding_sha256: 'a'.repeat(64) } } }));
+  }
+});
+
+test('installer is idempotent, preserves unrelated MCP, and refuses edited registration', async t => {
+  const ctx = await fixture(t, ['--steering', 'verification', '--hook', 'PreTaskExecution,PostFileSave', '--spec', 'pricing']);
+  const path = join(ctx.workspace, '.kiro/settings/mcp.json');
+  const doc = JSON.parse(await readFile(path));
+  doc.mcpServers.existing = { command: 'other' };
+  await writeFile(path, JSON.stringify(doc));
+  assert.equal(ctx.install().status, 0);
+  assert.equal(ctx.install().status, 0);
+  const installed = JSON.parse(await readFile(path));
+  assert.deepEqual(installed.mcpServers.existing, { command: 'other' });
+  assert.equal(installed.mcpServers['kujo-kiro'].autoApprove, undefined);
+  installed.mcpServers['kujo-kiro'].args.push('foreign');
+  await writeFile(path, JSON.stringify(installed));
+  assert.equal(ctx.install().status, 1);
+  assert.equal(ctx.uninstall().status, 1);
+});
+
+test('uninstallation revokes the live binding and preserves evidence plus modified steering', async t => {
+  const ctx = await fixture(t, ['--steering', 'verification,accountability']);
+  await bind(ctx, { '1.1': price });
+  const result = ctx.execute('verify');
+  const changed = join(ctx.workspace, '.kiro/steering/kujo-verification.md');
+  await writeFile(changed, 'user edited');
+  assert.equal(ctx.uninstall().status, 0);
+  assert.equal(ctx.execute('status').code, 'binding_disabled');
+  assert.equal(await readFile(changed, 'utf8'), 'user edited');
+  await assert.rejects(readFile(join(ctx.workspace, '.kiro/steering/kujo-accountability.md')), { code: 'ENOENT' });
+  const path = join(ctx.evidence, result.record.id + '.json');
+  assert.equal(JSON.parse(await readFile(path)).sha256, result.sha256);
+});
+
+test('refuses tampered receipts and preserves recoverability', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price });
+  const { record } = ctx.execute('verify');
+  const path = join(ctx.evidence, record.id + '.json');
+  const original = await readFile(path);
+  await writeFile(path, original.toString().replace('passed', 'failed'));
+  assert.equal(ctx.execute('evidence', ['--id', record.id]).message, 'Evidence digest mismatch.');
+  await writeFile(path, original);
+  assert.equal(status(ctx)[0].status, 'verified');
+});
+
+test('active verification lock makes a colliding run return busy', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price });
+  const lock = join(ctx.evidence, '..', 'verify.lock');
+  await mkdir(lock);
+  assert.equal(ctx.execute('verify').code, 'verification_busy');
+  await rm(lock, { recursive: true });
+  assert.equal(ctx.execute('verify').record.requirements[0].results['1.1'], 'passed');
+});
+
+test('worker deadlines and cancellation terminate pending commands', async () => {
+  const args = ['-e', 'setInterval(() => {}, 1000)'];
+  await assert.rejects(run(process.execPath, args, undefined, { timeout: 20 }), /timed out/);
+  const controller = new AbortController();
+  const pending = run(process.execPath, args, undefined, { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(pending, /Cancelled/);
+});
+
+test('MCP registers bounded tools, structured results, profiles and validates arguments', async t => {
+  const ctx = await fixture(t);
+  const child = spawn(process.execPath, [join(root, 'src/mcp.mjs'), ctx.binding]);
+  t.after(() => child.kill());
+  const lines = createInterface({ input: child.stdout });
+  let index = 0;
+  async function request(method, params = {}) {
+    const reply = once(lines, 'line');
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: ++index, method, params }) + '\n');
+    return JSON.parse((await reply)[0]);
+  }
+  const initialized = await request('initialize', { protocolVersion: '2025-11-25', capabilities: {} });
+  assert.equal(initialized.result.serverInfo.name, 'kujo-kiro');
+  const list = await request('tools/list');
+  assert.equal(list.result.tools.length, 6);
+  assert.ok(!list.result.tools.some(item => item.name === 'kujo_spec_verify'));
+  const doctor = await request('tools/call', { name: 'kujo_doctor' });
+  assert.equal(doctor.result.structuredContent.ok, true);
+  const discovery = await request('tools/call', { name: 'kujo_catalog_discover', arguments: { kind: 'factory' } });
+  assert.equal(discovery.result.structuredContent.total, 5);
+  const inspection = await request('tools/call', { name: 'kujo_catalog_inspect', arguments: { id: 'kujo.patchbrief.changes.summarize' } });
+  assert.ok(inspection.result.structuredContent.entry.input_schema);
+  const injection = await request('tools/call', { name: 'kujo_spec_status', arguments: { spec: '../pricing' } });
+  assert.equal(injection.error.code, -32602);
+  await bind(ctx, { '1.1': price });
+  assert.equal((await request('tools/list')).result.tools.length, 7);
+  child.stdin.end();
+});
+
+test('inventory accounts for every historical Hermes ID and canonical variants', async () => {
+  const matrix = JSON.parse(await readFile(join(root, 'manifests/abilities.json')));
+  const catalog = JSON.parse(await readFile(join(root, 'manifests/catalog.json')));
+  const keys = new Set(matrix.abilities.map(entry => entry.id));
+  assert.equal(keys.size, matrix.abilities.length);
+  assert.equal(matrix.abilities.length, matrix.counts.ability);
+  assert.equal(matrix.abilities.filter(entry => entry.hermes_baseline).length, matrix.hermes_reference);
+  assert.ok(matrix.abilities.every(entry => entry.kiro && entry.source_variants.length));
+  for (const [kind, count] of Object.entries(matrix.counts)) {
+    assert.equal(catalog.filter(entry => entry.kind === kind).length, count);
+  }
+});
+
+test('local Kujo Spec export preserves acceptance IDs and refuses ambiguous criteria', async t => {
+  const ctx = await fixture(t);
+  assert.equal(ctx.execute('export-spec').code, 'manual_translation_required');
+  const source = join(ctx.workspace, nativeSpec, 'requirements.md');
+  await writeFile(source, (await readFile(source, 'utf8')).replace(
+    '- Responses should be fast enough during peak usage.',
+    '1. The p95 response time shall be below 100 ms in the agreed load fixture.'));
+  const exported = ctx.execute('export-spec');
+  assert.equal(exported.status, 'draft');
+  assert.equal(exported.acceptance_criteria.length, 4);
+  assert.match(exported.acceptance_criteria[3], /^\[3\.1\] The p95 response time/);
+  assert.deepEqual(exported.likely_files, ['requirements.md', 'design.md', 'tasks.md'].map(name => nativeSpec + '/' + name));
+});
+
+test('Kiro hook only emits observed state counts and cannot recurse through evidence writes', async t => {
+  const ctx = await fixture(t, ['--hook', 'PostFileSave', '--spec', 'pricing']);
+  const { hooks } = JSON.parse(await readFile(join(ctx.workspace, '.kiro/hooks/kujo-postfilesave.json')));
+  const hook = hooks[0];
+  assert.equal(hook.timeout, 12);
+  assert.equal(hook.action.type, 'command');
+  assert.match('.kiro/specs/pricing/tasks.md', new RegExp(hook.matcher));
+  assert.doesNotMatch('.kujo-kiro/evidence/file.json', new RegExp(hook.matcher));
+  const output = spawnSync('/bin/sh', ['-c', hook.action.command], { cwd: ctx.workspace, encoding: 'utf8' });
+  assert.equal(output.status, 0, output.stderr);
+  assert.deepEqual(JSON.parse(output.stdout), {
+    spec: 'pricing', source: 'kiro_hook_observation', states: { implemented_unverified: 1, unimplemented: 2 },
+  });
+});
+
+test('rejects dirty Eval sources and version mismatches before registration', async t => {
+  const ctx = await fixture(t);
+  const fake = join(ctx.state, 'kujo');
+  await writeFile(fake, '#!/bin/sh\necho kujo 0.0.0\n', { mode: 0o700 });
+  assert.equal(ctx.install('--kujo', fake).status, 1);
+  const evalCopy = join(ctx.state, 'eval');
+  await mkdir(join(evalCopy, 'src'), { recursive: true });
+  await cp(join(canonicalEval, 'src/checks.kujo'), join(evalCopy, 'src/checks.kujo'));
+  await writeFile(join(evalCopy, 'src/common.kujo'), 'changed');
+  assert.equal(ctx.install('--eval', evalCopy).status, 1);
+  assert.equal(ctx.execute('doctor').ok, true);
+});
+
+test('installer can register the unmodified upstream Grok Build launcher separately', async t => {
+  const ctx = await fixture(t);
+  const gateway = join(ctx.state, 'kujo-cursor');
+  await writeFile(gateway, '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+  assert.equal(ctx.install('--review-gateway', gateway).status, 0);
+  const configPath = join(ctx.workspace, '.kiro/settings/mcp.json');
+  const config = JSON.parse(await readFile(configPath));
+  assert.deepEqual(config.mcpServers['kujo-review'].args, ['mcp', '--workspace', ctx.workspace]);
+  assert.equal(config.mcpServers['kujo-review'].autoApprove, undefined);
+  assert.equal(ctx.uninstall().status, 0);
+  assert.equal(JSON.parse(await readFile(configPath)).mcpServers['kujo-review'], undefined);
+});

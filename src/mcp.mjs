@@ -18,7 +18,7 @@ const definitions = {
   discover: tool('catalog_discover', 'Search the pinned ecosystem inventory. Inspect an ID before choosing an operation.',
     schema({ query: text(120), kind: { type: 'string', enum: kinds }, offset: { type: 'integer', minimum: 0, maximum: 10000 } })),
   inspect: tool('catalog_inspect', 'Inspect a Kujo capability, its canonical source and available bindings.', schema({ id }, ['id'])),
-  status: tool('spec_status', 'Trace Kiro requirements to tasks, checks and current local evidence.', schema({ spec }, ['spec'])),
+  status: tool('spec_status', 'Trace Kiro requirements to tasks, checks and current local evidence.', schema({ spec, requirement }, ['spec'])),
   contract: tool('spec_contract', 'Preview the deterministic Eval suite for operator-bound criteria.', schema({ spec }, ['spec'])),
   verify: tool('spec_verify', 'Run pre-authorized local digest checks and create an evidence receipt.',
     schema({ spec, requirement }, ['spec']), false),

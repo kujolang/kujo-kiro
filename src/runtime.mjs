@@ -59,14 +59,15 @@ export function run(command, argv, input, { cwd = root, signal, moduleRoot, time
     const child = spawn(command, argv, {
       cwd,
       env: { PATH: '/usr/bin:/bin', LANG: 'C', ...(moduleRoot ? { KUJO_MODULE_PATH: moduleRoot } : {}) },
-      stdio: ['pipe', 'pipe', 'ignore'],
+      detached: true, stdio: ['pipe', 'pipe', 'ignore'],
     });
     const chunks = [];
     let size = 0;
     let stopped;
     function stop(reason) {
       stopped ??= reason;
-      child.kill('SIGKILL');
+      if (!child.pid) return;
+      try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
     }
     const abort = () => stop('Cancelled.');
     signal?.addEventListener('abort', abort, { once: true });
