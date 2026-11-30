@@ -8,7 +8,7 @@ One project-scoped stdio server supports IDE and CLI configuration. Kujo extract
 
 | Surface | Evidence and status |
 | --- | --- |
-| Kiro IDE 1.5.49, macOS x64 | Signed bundle verified. Actual workbench and extension host launched on the disposable fixture. Signed-in MCP execution, Power activation and hook delivery still need qualification. |
+| Kiro IDE 1.5.49, macOS x64 | Signed bundle verified. Actual workbench and extension host launched on the disposable fixture. The isolated fixture was reported untrusted. Signed-in MCP execution, Power activation and hook delivery still need qualification. |
 | Kiro CLI 3.8.0, macOS x64 | Official binary checksum verified. Local Power install and removal passed. CLI MCP list/status required login. There was no signed-in model run. |
 | Linux and macOS ARM64 | Portable POSIX design. Linux offline CI is defined. Native host tests and a CI run remain unverified. |
 | Windows, CLI V2, hosted Kiro | Unqualified. The installer uses POSIX ownership and launch semantics. |

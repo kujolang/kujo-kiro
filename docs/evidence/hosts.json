@@ -6,7 +6,10 @@
     "download_sha256": "f606bbb90b9ecc8729f9914bbc85e177d6efe478f8098c5031252755c3b2eb87",
     "download_checksum_verified": true,
     "local_power_install": "passed",
-    "installed_skill_paths": ["skills/kujo-spec/SKILL.md", "skills/kujo-evidence/SKILL.md"],
+    "installed_skill_paths": [
+      "skills/kujo-spec/SKILL.md",
+      "skills/kujo-evidence/SKILL.md"
+    ],
     "local_power_uninstall": "passed",
     "native_mcp_list_and_status": "blocked",
     "blocker": "You are not logged in, please log in with kiro-cli login"
@@ -19,7 +22,8 @@
     "fixture_workbench_launch": "passed",
     "extension_host_start": "observed",
     "native_mcp_invocation": "unverified",
-    "native_hook_events": "unverified"
+    "native_hook_events": "unverified",
+    "isolated_fixture_workspace_trust": "Workspace is not trusted"
   },
   "signed_in_sessions_used": 0,
   "model_calls_requested": 0,
