@@ -1,0 +1,34 @@
+{
+  "environment": {
+    "arch": "x64",
+    "os_release": "25.6.0",
+    "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+    "memory_bytes": 17179869184,
+    "node": "v26.12.1"
+  },
+  "samples_per_tool": 10,
+  "cold_initialize_ms": 237.5,
+  "list_ms": 5,
+  "factory_discovery_ms": {
+    "median": 79.6,
+    "worst": 122.9
+  },
+  "spec_status_ms": {
+    "median": 55.8,
+    "worst": 63.3
+  },
+  "parent_idle_rss_kib": 48052,
+  "tool_count": 10,
+  "tool_list_json_bytes": 4572,
+  "ability_discovery_ms": {
+    "median": 387.9,
+    "worst": 457.5
+  },
+  "power_skill_bytes": {
+    "kujo-agents": 562,
+    "kujo-evidence": 754,
+    "kujo-factories": 535,
+    "kujo-spec": 685,
+    "kujo-workflows": 591
+  }
+}

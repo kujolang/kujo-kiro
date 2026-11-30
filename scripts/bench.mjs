@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { arch, cpus, release, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -41,13 +41,17 @@ try {
   const discovery = await bench('kujo_catalog_discover', { kind: 'factory' });
   const state = await bench('kujo_spec_status', { spec });
   const rss = spawnSync('/bin/ps', ['-o', 'rss=', '-p', String(child.pid)], { encoding: 'utf8' });
-  const skills = await Promise.all(['kujo-spec', 'kujo-evidence'].map(name => readFile(join(root, 'power/skills', name, 'SKILL.md'))));
+  const ability = list.result.tools.some(tool => tool.name === 'kujo_ability_list')
+    ? await bench('kujo_ability_list', { query: 'workcell' }) : null;
+  const skillRoot = join(root, 'power/skills');
+  const skills = Object.fromEntries(await Promise.all((await readdir(skillRoot)).sort().map(async name =>
+    [name, (await readFile(join(skillRoot, name, 'SKILL.md'))).length])));
   console.log(JSON.stringify({
     environment: { arch: arch(), os_release: release(), cpu: cpus()[0].model, memory_bytes: totalmem(), node: process.version },
     samples_per_tool: 10, cold_initialize_ms: cold, list_ms: list.elapsed, factory_discovery_ms: discovery,
     spec_status_ms: state, parent_idle_rss_kib: Number(rss.stdout.trim()),
     tool_count: list.result.tools.length, tool_list_json_bytes: Buffer.byteLength(JSON.stringify(list.result)),
-    power_skill_bytes: skills.map(skill => skill.length),
+    ability_discovery_ms: ability, power_skill_bytes: skills,
   }, null, 2));
 } finally {
   child.stdin.end();
