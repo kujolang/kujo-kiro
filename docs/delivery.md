@@ -10,7 +10,7 @@ One project-scoped stdio server supports IDE and CLI configuration. Kujo extract
 | --- | --- |
 | Kiro IDE 1.5.49, macOS x64 | Signed bundle verified. Actual workbench and extension host launched on the disposable fixture. The isolated fixture was reported untrusted. Signed-in MCP execution, Power activation and hook delivery still need qualification. |
 | Kiro CLI 3.8.0, macOS x64 | Official binary checksum verified. Local Power install and removal passed. CLI MCP list/status required login. There was no signed-in model run. |
-| Linux and macOS ARM64 | Portable POSIX design. Linux offline CI is defined. Native host tests and a CI run remain unverified. |
+| Linux and macOS ARM64 | Portable POSIX design. The Ubuntu offline CI job passed. Native host tests on Linux and ARM64 remain open. |
 | Windows, CLI V2, hosted Kiro | Unqualified. The installer uses POSIX ownership and launch semantics. |
 
 The platform baseline and integration format come from official Kiro documentation. [Host probe record](evidence/hosts.json) · [Platform references](audit.md)
@@ -25,7 +25,7 @@ The five factory descriptors cover Software, WebOps, VideoOps, Publishing House 
 
 ## Verification and evidence
 
-19 automated test cases passed on macOS x64. These include real Kujo workers and Eval digests, protocol integration, installer conflict and removal behavior, cancellation, timeout, receipt integrity, symlink and credential-name rejection, selective freshness, and unsupported input outcomes. The local, explicitly generated Kujo Spec draft separately passed canonical strict validation with zero errors and warnings. The optional upstream gateway executed PatchBrief, ChangeBucket and ShipCheck through a direct stdio client. Its ShipCheck product gate failed on the intentionally incomplete fixture. See the recorded pricing demo for pass, failed completion, stale artifact and changed criterion evidence. The implementation and revision of the pricing artifact were local fixture operations.
+19 automated test cases passed locally on macOS x64. The same offline suite passed in [Ubuntu CI](https://github.com/kujolang/kujo-kiro/actions/runs/46529232129). These include real Kujo workers and Eval digests, protocol integration, installer conflict and removal behavior, cancellation, timeout, receipt integrity, symlink and credential-name rejection, selective freshness, and unsupported input outcomes. The local, explicitly generated Kujo Spec draft separately passed canonical strict validation with zero errors and warnings. The optional upstream gateway executed PatchBrief, ChangeBucket and ShipCheck through a direct stdio client. Its ShipCheck product gate failed on the intentionally incomplete fixture. See the recorded pricing demo for pass, failed completion, stale artifact and changed criterion evidence. The implementation and revision of the pricing artifact were local fixture operations.
 
 Evidence is stored under the private binding directory in `evidence/`. A receipt includes a workspace identifier, source fingerprint, evaluator revision, selected requirements, observed digests and a checksum. The native Markdown stays authoritative. Effectful model demos, a passing release-gate fixture, wide agent or factory execution and cross-host continuity remain open. [Pricing receipts](evidence/spec-demo.json) · [Grok Build receipts](evidence/review-gateway.json) · [Examples and limitations](specs.md)
 
