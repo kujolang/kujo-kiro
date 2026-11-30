@@ -362,6 +362,50 @@ test('canonical Ability profiles enforce approval and call canonical Dispatch, W
   assert.equal(executed.ok, true, JSON.stringify(executed));
   assert.equal(executed.receipt.approval_state, 'consumed');
   assert.equal((await invoke('execute', { ...actual, approvalId: approval.approval_id })).replayed, true);
+  const sourceFixtures = join(ctx.workspace, 'examples/research-report/sources');
+  await mkdir(sourceFixtures, { recursive: true });
+  await writeFile(join(sourceFixtures, 'pricing.md'), '# Local pricing fixture\n');
+  await writeFile(join(ctx.workspace, 'checkpoint.json'), JSON.stringify({
+    id: 'kiro_checkpoint', name: 'Checkpoint', description: 'Local-only runtime verification.',
+    input_schema: { type: 'dict' }, output_schema: { type: 'dict' }, tools: ['timestamp_tool'],
+    steps: [
+      { id: 'stamp', name: 'Timestamp', type: 'tool', tool_name: 'timestamp_tool', input_from: ['input'], output_key: 'time' },
+      { id: 'hold', name: 'Review', type: 'approval', approval_required: true,
+        approval_gate: { reason: 'Review timestamp.', summary: 'Operator checkpoint' }, input_from: ['time'], output_key: 'approval' },
+    ],
+  }));
+  const dispatchRun = call('kujo.dispatch.workflow.run', { workflow_file: 'checkpoint.json', topic: 'Checkpoint' }, 'checkpoint');
+  const dispatchPlan = await invoke('plan', dispatchRun);
+  const dispatched = { ...dispatchRun, planDigest: dispatchPlan.plan.plan_digest };
+  const dispatchApproval = await invoke('approve', dispatched);
+  const paused = await invoke('execute', { ...dispatched, approvalId: dispatchApproval.approval_id });
+  assert.equal(paused.ok, true, JSON.stringify(paused));
+  assert.equal(paused.result.status, 'paused');
+  assert.match(paused.result.run_id, /^run-/);
+  const workcellRun = call('kujo.workcell.definition.run', { file: 'workcell.json' }, 'isolated-fixture');
+  const changed = JSON.parse(await readFile(join(ctx.workspace, 'workcell.json')));
+  changed.network.mode = 'default';
+  await writeFile(join(ctx.workspace, 'workcell.json'), JSON.stringify(changed));
+  const denyPlan = await invoke('plan', workcellRun);
+  const deny = { ...workcellRun, planDigest: denyPlan.plan.plan_digest };
+  const denyApproval = await invoke('approve', deny);
+  assert.equal((await invoke('execute', { ...deny, approvalId: denyApproval.approval_id })).code, 'workcell_policy_denied');
+
+  const child = spawn(process.execPath, [join(root, 'src/mcp.mjs'), ctx.binding]);
+  t.after(() => child.kill());
+  const lines = createInterface({ input: child.stdout });
+  let counter = 0;
+  const rpc = async (method, params = {}) => {
+    const reply = once(lines, 'line');
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: ++counter, method, params }) + '\n');
+    return JSON.parse((await reply)[0]).result;
+  };
+  await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {} });
+  assert.ok((await rpc('tools/list')).tools.some(tool => tool.name === 'kujo_ability_execute'));
+  const exposed = await rpc('tools/call', { name: 'kujo_ability_inspect',
+    arguments: { id: 'kujo.dispatch.workflow.run' } });
+  assert.equal(exposed.structuredContent.definition.id, 'kujo.dispatch.workflow.run');
+  child.stdin.end();
   assert.equal(ctx.install('--ability-profile', 'off').status, 0);
   assert.equal((await executeAbility(await loadBinding(ctx.binding), 'list', {})).code, 'ability_profile_disabled');
 });
