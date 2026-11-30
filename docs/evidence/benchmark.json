@@ -1,0 +1,27 @@
+{
+  "environment": {
+    "arch": "x64",
+    "os_release": "25.6.0",
+    "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+    "memory_bytes": 17179869184,
+    "node": "v26.12.1"
+  },
+  "samples_per_tool": 10,
+  "cold_initialize_ms": 259.6,
+  "list_ms": 7.3,
+  "factory_discovery_ms": {
+    "median": 63.7,
+    "worst": 103.9
+  },
+  "spec_status_ms": {
+    "median": 45.9,
+    "worst": 54.1
+  },
+  "parent_idle_rss_kib": 48664,
+  "tool_count": 7,
+  "tool_list_json_bytes": 2933,
+  "power_skill_bytes": [
+    685,
+    754
+  ]
+}

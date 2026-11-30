@@ -1,0 +1,11 @@
+# Security model
+
+The operator installs a local, absolute launcher into one Kiro workspace. The server verifies that the directory identity still matches the binding. User and organization permissions, approval prompts, workspace trust, and MCP policy remain controlled by Kiro. The installer creates no auto-approval permission.
+
+The integration accepts fixed operation names and bounded structured arguments. Repo-provided Markdown acts as data. The server returns spec locations and criterion identifiers without raw Markdown text. The separate terminal-only Spec export is an explicit local read of human-authored requirements. Verification admits only operator-reviewed SHA-256 criteria and owner-private bindings stored outside the workspace. Kujo reads specs and artifacts with descriptor-relative, bounded file operations, rejecting symbolic links. The verification worker pins the two imported Eval source files by digest. Its canonical path guard uses a quoted, fixed `test -L` shell probe, so only that worker receives Kujo's shell capability. No tool-supplied command is accepted. MCP process input, worker output, worker time and concurrent calls are bounded.
+
+MCP workers receive a small fixed environment, and provider credentials are absent. The integration makes no provider call and runs locally. Any data Kiro sends through its own model is subject to the operator's Kiro policy. The optional review gateway has its own dependency pins and permission checks. Setup downloads may contact GitHub.
+
+Private state is owner-only. The workspace can remain writable for normal development. Local source code, the installed Kujo runtime, and processes running with the operator's OS identity are trusted. File permissions and checksums detect ordinary accidental or different-user writes. They provide no authenticity against processes that already control that account. The protocol receipts describe observed evidence and don't attest broader host actions. Workspace-level shell or filesystem policy must still be configured in Kiro according to the operator's threat model.
+
+Pre-release review remains open. Report security findings privately to the repository maintainers with version, affected path and a concise description of the risk.

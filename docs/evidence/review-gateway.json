@@ -1,0 +1,44 @@
+{
+  "transport": "local MCP protocol harness",
+  "server": {
+    "name": "kujo-cursor",
+    "version": "0.1.0"
+  },
+  "tools": [
+    "kujo_discover",
+    "kujo_inspect",
+    "kujo_execute",
+    "kujo_status",
+    "kujo_receipts",
+    "kujo_doctor"
+  ],
+  "calls": [
+    {
+      "ability": "kujo.patchbrief.changes.summarize",
+      "status": "succeeded",
+      "receipt_id": "receipt-45f18adb4b5cdcdb480a1dee",
+      "invocation_id": "1796077777853-21ba53c3-95aa-496a-a926-310d6fdda5de",
+      "sha256": "214fc84116e8d7437682cb75817cf3afa52cfe407adab95ba0d96e1a24e3f64b",
+      "files_changed": 6,
+      "shipcheck_gate": null
+    },
+    {
+      "ability": "kujo.changebucket.changes.measure",
+      "status": "succeeded",
+      "receipt_id": "receipt-8838420129d5da4ce4dbd4fa",
+      "invocation_id": "1796077779106-fbc25269-ad9a-42d1-b0b4-2e4f2c3576d5",
+      "sha256": "b27239cfc60c7d289a283bab2a5d5d6a03ce985b4031fdae911f051a819523a7",
+      "files_changed": 6,
+      "shipcheck_gate": null
+    },
+    {
+      "ability": "kujo.shipcheck.repository.scan",
+      "status": "succeeded",
+      "receipt_id": "receipt-74380d45c7208e9f00e17d68",
+      "invocation_id": "1796077780326-e1b2e6f6-d443-4bab-abe7-e1a68ee37721",
+      "sha256": "3ebe69d376379b0dccd56f0a4bc9366e771761460e5d78c316fddd16b1b28721",
+      "files_changed": null,
+      "shipcheck_gate": "failed"
+    }
+  ]
+}

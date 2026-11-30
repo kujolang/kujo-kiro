@@ -1,0 +1,34 @@
+name: Offline qualification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install pinned offline test dependencies
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          curl --fail --silent --show-error --location https://github.com/kujolang/kujo/releases/download/v1.10.0/kujo-v1.10.0-linux-x64.tar.gz -o "$scratch/kujo.tar.gz"
+          printf 'a2ad3ebb599ef860281f3b30fa229586c2131b1cdd3bffba636ae8cb256b967a  %s\n' "$scratch/kujo.tar.gz" | sha256sum --check
+          tar -xzf "$scratch/kujo.tar.gz" -C "$scratch"
+          runtime="$(find "$scratch" -type f -name kujo -print -quit)"
+          test -n "$runtime"
+          mkdir "$scratch/eval"
+          curl --fail --silent --show-error --location https://codeload.github.com/kujolang/eval/tar.gz/aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2 -o "$scratch/eval.tar.gz"
+          tar -xzf "$scratch/eval.tar.gz" -C "$scratch/eval" --strip-components=1
+          printf 'KUJO_BIN=%s\nKUJO_EVAL=%s\n' "$runtime" "$scratch/eval" >> "$GITHUB_ENV"
+      - run: npm test
+      - run: npm run package && (cd dist && shasum -a 256 -c SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kujo-kiro-candidate
+          path: dist/

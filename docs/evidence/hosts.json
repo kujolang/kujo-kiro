@@ -1,0 +1,27 @@
+{
+  "date": "2026-11-30",
+  "platform": "macOS 26.6.2 x86_64",
+  "cli": {
+    "version": "3.8.0",
+    "download_sha256": "f606bbb90b9ecc8729f9914bbc85e177d6efe478f8098c5031252755c3b2eb87",
+    "download_checksum_verified": true,
+    "local_power_install": "passed",
+    "installed_skill_paths": ["skills/kujo-spec/SKILL.md", "skills/kujo-evidence/SKILL.md"],
+    "local_power_uninstall": "passed",
+    "native_mcp_list_and_status": "blocked",
+    "blocker": "You are not logged in, please log in with kiro-cli login"
+  },
+  "ide": {
+    "version": "1.5.49",
+    "build": "a2108536b733d3d511bab39ebd8939f4c753c2fe",
+    "bundle_signature_verification": "passed",
+    "publisher_team": "94KV3E626L",
+    "fixture_workbench_launch": "passed",
+    "extension_host_start": "observed",
+    "native_mcp_invocation": "unverified",
+    "native_hook_events": "unverified"
+  },
+  "signed_in_sessions_used": 0,
+  "model_calls_requested": 0,
+  "signed_in_native_qualification": "pending"
+}
