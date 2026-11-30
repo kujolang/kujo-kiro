@@ -25,7 +25,7 @@ Open the bound project in Kiro and confirm the workspace trust and MCP prompts. 
 
 Ask Kiro to run `kujo_spec_status` with the name of a folder under `.kiro/specs/`. The result links each requirement to its source, related tasks, and current verification status. A checked task records implementation progress. Passing checks supply verification evidence.
 
-To run a check, install the pinned Eval source and bind a criterion to an approved artifact digest. Preview the check with `kujo_spec_contract`, run it with `kujo_spec_verify`, then look up its receipt with `kujo_evidence`. The checks and receipts stay on your machine. [Spec guide and pricing demo](docs/specs.md)
+To run a check, install the pinned Eval source and bind a criterion to an approved artifact digest. Preview the check with `kujo_spec_contract`, run it with `kujo_spec_verify`, then look up its receipt with `kujo_evidence`. Kujo runs the checks locally and saves receipts on disk. [Spec guide and pricing demo](docs/specs.md)
 
 ## What it adds to Kiro
 
