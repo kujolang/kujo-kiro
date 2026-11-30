@@ -1,0 +1,41 @@
+func query(req) {
+    root := req["root"]
+    input := req["input"]
+    catalog := parse_json(read_file_beneath(root, "manifests/catalog.json", 1048576))
+    if req["operation"] == "inspect" {
+        for row in catalog {
+            if row["id"] == input["id"] {
+                if row["kind"] == "ability" {
+                    parity := parse_json(read_file_beneath(root, "manifests/abilities.json", 1048576))
+                    for ability in parity["abilities"] {
+                        if ability["id"] == row["id"] { return {"ok": true, "entry": ability} }
+                    }
+                }
+                return {"ok": true, "entry": row}
+            }
+        }
+        return {"ok": false, "code": "unknown_capability"}
+    }
+    text := lower(input["query"])
+    offset := input["offset"]
+    matches := []
+    for row in catalog {
+        id := row["id"]
+        title := row["title"]
+        if (input["kind"] == "" || row["kind"] == input["kind"]) &&
+            (text == "" || contains(lower(id + " " + title + " " + row["category"]), text)) {
+            matches = push(matches, {"id": id, "title": title, "kind": row["kind"], "kiro": row["kiro"]["status"]})
+        }
+    }
+    page := []
+    position := offset
+    while position < len(matches) && position < offset + 20 {
+        page = push(page, matches[position])
+        position = position + 1
+    }
+    next := null
+    if position < len(matches) { next = position }
+    return {"ok": true, "entries": page, "total": len(matches), "next_offset": next}
+}
+
+print(to_json(query(parse_json(read_stdin(131072)))))

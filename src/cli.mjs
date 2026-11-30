@@ -1,0 +1,206 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { basename, join, relative, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import {
+  absoluteFile, boundedFile, checkEval, checkRuntime, digest, identity, object,
+  privateDirectory, root, slug, validatePolicy, version,
+} from './runtime.mjs';
+import { binding, publicError, service } from './workspace.mjs';
+
+const entry = name => join(root, 'src', name);
+const json = value => JSON.stringify(value, null, 2) + '\n';
+const runtimeConfig = (command, args) => ({ command, args, disabled: false });
+const absent = error => error.code === 'ENOENT';
+const optional = async (path, limit = 131072, own = false) => {
+  try { return await boundedFile(path, limit, own); }
+  catch (error) { if (!absent(error)) throw error; return null; }
+};
+
+async function directory(path, mode = 0o755) {
+  try { await mkdir(path, { mode }); }
+  catch (error) { if (error.code !== 'EEXIST') throw error; }
+  if (await realpath(path) !== path || !(await stat(path)).isDirectory()) throw new Error('Directory is unsafe.');
+}
+
+async function atomic(path, before, data, mode = 0o600) {
+  const scratch = path + '.' + randomUUID();
+  try {
+    if (data !== null) await writeFile(scratch, data, { flag: 'wx', mode });
+    const current = await optional(path);
+    if ((before === null) !== (current === null) || before && !before.equals(current)) {
+      throw new Error('Configuration changed while preparing the update.');
+    }
+    if (data === null) { if (current) await unlink(path); }
+    else await rename(scratch, path);
+  } finally {
+    await rm(scratch, { force: true });
+  }
+}
+
+function bashQuote(path) { return "'" + path.replaceAll("'", "'\\''") + "'"; }
+
+function outside(value, workspace) {
+  const path = absoluteFile(resolve(value));
+  const rel = relative(workspace.path, path);
+  if (rel === '' || (rel !== '..' && !rel.startsWith('../'))) throw new Error('Keep operator state and dependencies outside the workspace.');
+  return path;
+}
+
+async function assets(values, path) {
+  const files = [];
+  if (values.steering) {
+    for (const kind of [...new Set(values.steering.split(','))]) {
+      if (!['verification', 'accountability'].includes(kind)) throw new Error('Use verification or accountability steering.');
+      const name = 'kujo-' + kind + '.md';
+      files.push(['steering', name, await boundedFile(join(root, 'assets', 'steering', name), 8192)]);
+    }
+  }
+  if (values.hook) {
+    for (const trigger of [...new Set(values.hook.split(','))]) {
+      if (!['PreTaskExecution', 'PostTaskExecution', 'PostFileSave', 'PostFileCreate'].includes(trigger)) {
+        throw new Error('Unknown supported hook trigger.');
+      }
+      if (!slug.test(values.spec || '')) throw new Error('Hooks require an explicit --spec folder.');
+      const command = [process.execPath, entry('cli.mjs'), 'hook-check', '--binding', path, '--spec', values.spec].map(bashQuote).join(' ');
+      const data = { version: 'v1', hooks: [{ name: 'kujo-' + trigger, trigger, timeout: 12,
+        ...(['PostFileSave', 'PostFileCreate'].includes(trigger) ? { matcher: '[/\\\\]specs[/\\\\][^/\\\\]+[/\\\\](requirements|design|tasks)\\.md$' } : {}),
+        action: { type: 'command', command } }] };
+      files.push(['hooks', 'kujo-' + trigger.toLowerCase() + '.json', Buffer.from(json(data))]);
+    }
+  }
+  return files;
+}
+
+async function configure(mode, values) {
+  if (!values.workspace) throw new Error('Specify --workspace explicitly.');
+  const workspace = await identity(values.workspace);
+  const base = values['state-directory'] ? await realpath(values['state-directory']) : await realpath(homedir());
+  if (values['state-directory']) await privateDirectory(base);
+  const storage = outside(join(base, values['state-directory'] ? 'workspaces' : '.kujo-kiro'), workspace);
+  await directory(storage, 0o700);
+  await privateDirectory(storage);
+  const state = join(storage, digest(JSON.stringify(workspace)));
+  await directory(state, 0o700);
+  await privateDirectory(state);
+  const lock = join(state, 'configure.lock');
+  await mkdir(lock, { mode: 0o700 });
+  try {
+    const path = join(state, 'binding.json');
+    const existing = await optional(path, 65536, true);
+    const previous = existing ? await binding(path) : null;
+    if (mode === 'uninstall' && !previous) return { ok: true, removed: false };
+    const key = 'kujo-kiro';
+    const config = previous || { schema: 'kujo.kiro.binding/v1', state, workspace, bindings: {}, assets: {} };
+    const mcp = join(workspace.path, '.kiro', 'settings', 'mcp.json');
+    await directory(join(workspace.path, '.kiro'));
+    await directory(join(workspace.path, '.kiro', 'settings'));
+    const before = await optional(mcp);
+    const document = before ? JSON.parse(before) : { mcpServers: {} };
+    if (!object(document) || !object(document.mcpServers)) throw new Error('Expected a strict JSON Kiro MCP configuration with mcpServers.');
+    const changes = [];
+    const nameCheck = (name, replacement, owned) => {
+      if (Object.hasOwn(document.mcpServers, name) &&
+          JSON.stringify(document.mcpServers[name]) !== JSON.stringify(owned) &&
+          JSON.stringify(document.mcpServers[name]) !== JSON.stringify(replacement)) {
+        throw new Error(`Kiro MCP server "${name}" is user-managed or has changed.`);
+      }
+    };
+
+    if (mode === 'install') {
+      if (!previous && !values.kujo) throw new Error('Supply --kujo /absolute/path/to/kujo.');
+      if (values.kujo) config.runtime = outside(await realpath(values.kujo), workspace);
+      await checkRuntime(config.runtime);
+      if (values.eval) config.eval = outside(await realpath(values.eval), workspace);
+      if (config.eval) await checkEval(config.eval);
+      if (values.policy) {
+        const policyPath = outside(await realpath(values.policy), workspace);
+        config.bindings = validatePolicy(JSON.parse(await boundedFile(policyPath, 65536, true)));
+      }
+      await directory(join(state, 'evidence'), 0o700);
+      await privateDirectory(join(state, 'evidence'));
+      const registration = runtimeConfig(process.execPath, [entry('mcp.mjs'), path]);
+      nameCheck(key, registration, config.registration);
+      config.registration = registration;
+      config.enabled = true;
+      document.mcpServers[key] = registration;
+      if (values['review-gateway']) {
+        const gateway = outside(await realpath(values['review-gateway']), workspace);
+        if (basename(gateway) !== 'kujo-cursor') throw new Error('Use the trusted upstream bin/kujo-cursor path.');
+        const review = runtimeConfig(gateway, ['mcp', '--workspace', workspace.path]);
+        nameCheck('kujo-review', review, config.review);
+        config.review = review;
+        document.mcpServers['kujo-review'] = review;
+      }
+      for (const [type, name, data] of await assets(values, path)) {
+        const folder = join(workspace.path, '.kiro', type);
+        await directory(folder);
+        const target = join(folder, name);
+        const current = await optional(target);
+        const hash = digest(data);
+        const assetKey = type + '/' + name;
+        if (current && hash !== digest(current) && config.assets[assetKey] !== digest(current)) {
+          throw new Error(`Optional asset "${assetKey}" is user-managed or has changed.`);
+        }
+        if (!current || hash !== digest(current)) changes.push([target, current, data]);
+        if (!current || config.assets[assetKey]) config.assets[assetKey] = hash;
+      }
+      await atomic(path, existing, json(config));
+    } else {
+      for (const [name, owned] of [[key, config.registration], ['kujo-review', config.review]]) {
+        if (!owned) continue;
+        nameCheck(name, undefined, owned);
+        delete document.mcpServers[name];
+      }
+      for (const [asset, hash] of Object.entries(config.assets)) {
+        if (!/^(steering|hooks)\/kujo-[a-z]+\.(md|json)$/.test(asset)) throw new Error('Invalid owned asset path.');
+        const target = join(workspace.path, '.kiro', asset);
+        if (await realpath(join(target, '..')).catch(() => null) !== join(target, '..')) continue;
+        const current = await optional(target);
+        if (current && digest(current) === hash) changes.push([target, current, null]);
+      }
+    }
+    if (mode === 'uninstall') {
+      config.enabled = false;
+      await atomic(path, existing, json(config));
+    }
+    const updated = Buffer.from(json(document));
+    if (!before?.equals(updated)) await atomic(mcp, before, updated, before ? (await stat(mcp)).mode & 0o777 : 0o600);
+    for (const change of changes) await atomic(...change, 0o644);
+    return { ok: true, mode, workspace: workspace.path, binding: path,
+      evidence: join(state, 'evidence'), registered: mode === 'install', release: version };
+  } finally {
+    await rm(lock, { recursive: true, force: true });
+  }
+}
+
+async function main() {
+  const [command, ...args] = process.argv.slice(2);
+  if (!command || command === '--help') {
+    console.log('kujo-kiro install|uninstall --workspace PATH [--kujo PATH] [--eval PATH] [--policy PATH]\n' +
+      'kujo-kiro doctor|status|contract|verify|evidence --binding PATH [--spec ID] [--requirement ID] [--id RECEIPT]');
+    return;
+  }
+  const { values } = parseArgs({ args, options: Object.fromEntries([
+    'workspace', 'kujo', 'eval', 'policy', 'state-directory', 'review-gateway', 'steering', 'hook', 'binding', 'spec', 'requirement', 'id',
+  ].map(name => [name, { type: 'string' }])) });
+  if (['install', 'uninstall'].includes(command)) {
+    console.log(json(await configure(command, values)).trimEnd());
+    return;
+  }
+  if (!['doctor', 'status', 'contract', 'verify', 'evidence', 'hook-check'].includes(command)) throw new Error('Unknown command.');
+  const operation = command === 'hook-check' ? 'status' : command;
+  let result;
+  try { result = await service(values.binding)(operation, { spec: values.spec, requirement: values.requirement, id: values.id }); }
+  catch (error) { result = publicError(error); }
+  if (command === 'hook-check' && result.ok) {
+    const counts = {};
+    for (const row of result.requirements) counts[row.status] = (counts[row.status] || 0) + 1;
+    result = { spec: result.spec, source: 'kiro_hook_observation', states: counts };
+  }
+  console.log(json(result).trimEnd());
+  if (result.ok === false) process.exitCode = 1;
+}
+
+main().catch(error => { console.error(error instanceof SyntaxError ? 'Invalid JSON configuration.' : error.message); process.exitCode = 1; });

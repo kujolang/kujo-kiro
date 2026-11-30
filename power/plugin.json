@@ -1,0 +1,8 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "kujo-kiro",
+  "version": "0.1.0",
+  "description": "Trace Kiro specifications to local Kujo verification and evidence.",
+  "author": { "name": "Kujo" },
+  "keywords": ["Kujo", "acceptance criteria", "verification evidence", "release readiness"]
+}

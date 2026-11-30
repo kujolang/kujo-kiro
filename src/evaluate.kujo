@@ -1,0 +1,15 @@
+from src.checks import check_file_sha256
+
+results := {}
+for check in parse_json(read_stdin(131072)) {
+    result := check_file_sha256(check["params"])
+    outcome := "blocked"
+    digest := ""
+    if has_key(result["data"], "details") && has_key(result["data"]["details"], "actual") {
+        digest = result["data"]["details"]["actual"]
+        outcome = "failed"
+        if result["ok"] { outcome = "passed" }
+    }
+    results[check["name"]] = {"outcome": outcome, "observed": digest}
+}
+print(to_json(results))

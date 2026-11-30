@@ -1,0 +1,197 @@
+# A conservative parser for Kiro requirement headings and explicit references.
+func failure(code, message) {
+    return {"ok": false, "code": code, "message": message}
+}
+
+func markdown(path, optional) {
+    if optional && !path_exists(path) { return "" }
+    return read_file_beneath(".", path, 65536)
+}
+
+func unfenced(source) {
+    rows := []
+    fence := ""
+    for line in split(replace(source, "\r\n", "\n"), "\n") {
+        marker := regex_find_all(trim(line), "^(`{3,}|~{3,})")
+        if len(marker) > 0 {
+            if fence == "" { fence = marker[0] }
+            else if starts_with(trim(line), fence) && regex_match(trim(line), "^(`+|~+)$") { fence = "" }
+            rows = push(rows, "")
+        } else {
+            if fence == "" { rows = push(rows, line) }
+            else { rows = push(rows, "") }
+        }
+    }
+    return rows
+}
+
+func references(line) {
+    raw := regex_replace(trim(line), "^[_* ]*[Rr]equirements?[_* ]*:[_* ]*", "")
+    raw = regex_replace(raw, "[_* ]*$", "")
+    refs := []
+    for reference in split(raw, ",") {
+        id := trim(reference)
+        if regex_match(id, "^[0-9]+(\\.[0-9]+)?$") { refs = push(refs, id) }
+    }
+    return refs
+}
+
+func related_links(source, tasks) {
+    result := []
+    item := {}
+    number := 0
+    for line in unfenced(source) {
+        number = number + 1
+        value := trim(line)
+        if tasks && regex_match(value, "^[-*] \\[([ xX-])\\] [0-9]+(\\.[0-9]+)*[. ]") {
+            item = {"id": regex_find_all(value, "[0-9]+(\\.[0-9]+)*")[0],
+                "line": number, "checked": regex_match(value, "^[-*] \\[([xX])\\]")}
+        }
+        if !tasks && regex_match(value, "^#{1,6} ") {
+            item = {"line": number, "heading": value}
+        }
+        if len(item) > 0 && regex_match(value, "^[_* ]*[Rr]equirements?[_* ]*:") {
+            result = push(result, {"source": item, "references": references(value)})
+        }
+    }
+    return result
+}
+
+func matching(links, requirement) {
+    hits := []
+    for link in links {
+        for id in link["references"] {
+            if id == requirement || starts_with(id, requirement + ".") {
+                hits = push(hits, link["source"])
+                break
+            }
+        }
+    }
+    return hits
+}
+
+func requirements(source) {
+    rows := []
+    ids := {}
+    current := {}
+    in_criteria := false
+    number := 0
+    raw := split(source, "\n")
+    preamble := []
+    for line in unfenced(source) {
+        number = number + 1
+        value := trim(line)
+        if regex_match(value, "^#{1,6} +Requirement +[0-9]+([ :.-]|$)") {
+            if len(current) > 0 { rows = push(rows, current) }
+            id := regex_find_all(value, "[0-9]+")[0]
+            if has_key(ids, id) { return failure("duplicate_requirement", "Duplicate requirement identifier.") }
+            ids[id] = true
+            current = {"id": id, "heading": value, "line": number, "body": [], "criteria": []}
+            in_criteria = false
+        } else if len(current) > 0 {
+            current["body"] = push(current["body"], raw[number - 1])
+            if regex_match(value, "^(#{1,6} +|[*_]+)Acceptance Criteria([*_: ]*)$") {
+                in_criteria = true
+            } else if regex_match(value, "^#{1,6} +") {
+                in_criteria = false
+            } else if in_criteria && regex_match(value, "^[0-9]+[.)] +\\S") && !starts_with(line, " ") && !starts_with(line, "\t") {
+                id := current["id"] + "." + regex_find_all(value, "^[0-9]+")[0]
+                if has_key(ids, id) { return failure("duplicate_criterion", "Duplicate acceptance criterion identifier.") }
+                ids[id] = true
+                current["criteria"] = push(current["criteria"], {"id": id, "line": number, "text": value, "verification": "needs_binding"})
+            } else if in_criteria && trim(raw[number - 1]) != "" {
+                current["ambiguous_criteria"] = true
+            }
+        } else {
+            preamble = push(preamble, raw[number - 1])
+        }
+    }
+    if len(current) > 0 { rows = push(rows, current) }
+    if len(rows) == 0 { return failure("unsupported_spec", "No numbered Requirement headings were found. Review the source manually.") }
+    if len(rows) > 40 { return failure("spec_limit", "A maximum of 40 requirements is supported per spec.") }
+    return {"ok": true, "rows": rows, "ids": ids, "preamble": preamble}
+}
+
+func fingerprint(path) {
+    try {
+        return sha256_file_beneath(".", path, 16777216)["sha256"]
+    } except err {
+        return ""
+    }
+}
+
+func bridge(req) {
+    args := req["input"]
+    slug := args["spec"]
+    if type(slug) != "string" || !regex_match(slug, "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$") {
+        return failure("invalid_spec", "Use a spec folder name of up to 64 letters, digits, underscores or hyphens.")
+    }
+    root := ".kiro/specs/" + slug + "/"
+    requirements_path := root + "requirements.md"
+    design_path := root + "design.md"
+    tasks_path := root + "tasks.md"
+    source := markdown(requirements_path, false)
+    design := markdown(design_path, true)
+    tasks := markdown(tasks_path, true)
+    parsed := requirements(source)
+    if !parsed["ok"] { return parsed }
+    decisions := related_links(design, false)
+    work := related_links(tasks, true)
+    shared := sha256(to_json([parsed["preamble"], design, regex_replace(tasks, "(?m)^(\\s*[-*] \\[)[ xX-](\\])", "$1 $2")]))
+    tests := []
+    observed_files := {}
+    stale_bindings := []
+    output := []
+    bindings := req["bindings"]
+    for row in parsed["rows"] {
+        id := row["id"]
+        evidence_inputs := []
+        row["design"] = matching(decisions, id)
+        row["tasks"] = matching(work, id)
+        completed := len(row["tasks"]) > 0
+        for task in row["tasks"] {
+            if !task["checked"] { completed = false }
+        }
+        row["implementation"] = "unimplemented"
+        if completed { row["implementation"] = "implemented_unverified" }
+        updated_criteria := []
+        for criterion in row["criteria"] {
+            criterion["binding_sha256"] = sha256(to_json([row["heading"], row["body"], criterion["id"]]))
+            key := criterion["id"]
+            if has_key(bindings, key) && bindings[key]["binding_sha256"] == criterion["binding_sha256"] {
+                binding := bindings[key]
+                criterion["verification"] = binding["kind"]
+                if binding["kind"] == "file_sha256" {
+                    if has_key(observed_files, binding["path"]) == 0 { observed_files[binding["path"]] = fingerprint(binding["path"]) }
+                    observed := observed_files[binding["path"]]
+                    check_definition := {"name": key, "check": "file_sha256", "params": {"path": binding["path"], "expected": binding["expected"]}}
+                    evidence_inputs = push(evidence_inputs, [key, check_definition, observed])
+                    tests = push(tests, check_definition)
+                } else {
+                    evidence_inputs = push(evidence_inputs, [key, binding["kind"]])
+                }
+            }
+            if has_key(bindings, key) && criterion["verification"] == "needs_binding" { stale_bindings = push(stale_bindings, key) }
+            updated_criteria = push(updated_criteria, criterion)
+        }
+        row["criteria"] = updated_criteria
+        row["fingerprint"] = sha256(to_json([slug, row["heading"], row["body"], shared, evidence_inputs]))
+        row["source"] = requirements_path
+        row["body"] = null
+        output = push(output, row)
+    }
+    unknown := []
+    for key in keys(bindings) {
+        if has_key(parsed["ids"], key) == 0 || contains(key, ".") == 0 { unknown = push(unknown, key) }
+    }
+    return {"ok": true, "spec": slug, "sources": [requirements_path, design_path, tasks_path],
+        "source_fingerprint": sha256(to_json([source, design, tasks])),
+        "requirements": output, "unknown_bindings": unknown, "stale_bindings": stale_bindings, "observed": observed_files,
+        "eval": {"name": "kiro-" + slug, "version": "1.0.0", "stop_on_failure": false, "tests": tests}}
+}
+
+try {
+    print(to_json(bridge(parse_json(read_stdin(131072)))))
+} except err {
+    print(to_json(failure("spec_read_failed", "Specification files must be readable, local, regular files of at most 64 KiB.")))
+}
