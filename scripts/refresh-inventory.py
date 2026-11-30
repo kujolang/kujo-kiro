@@ -41,8 +41,28 @@ def main():
             "kujo.changebucket.changes.measure": "kujo_execute",
             "kujo.shipcheck.repository.scan": "kujo_execute",
         }
+        adapter = json.loads((DEST / "ability-adapter.json").read_text())
+        canonical = json.loads(subprocess.check_output(
+            ["git", "-C", root / "kujo-cmd", "show", adapter["revision"] + ":catalog/abilities.json"],
+            text=True,
+        ))
+        projected = {entry["definition"]["id"] for entry in canonical}
+        projected.update({
+            "kujo.workcell.definition.validate", "kujo.workcell.definition.inspect",
+            "kujo.workcell.definition.run", "kujo.workcell.runtime.doctor",
+        })
         for row in [*index, *parity["abilities"]]:
-            if row["id"] in operations:
+            if row["kind"] == "ability" and row["id"] in projected:
+                row["kiro"] = {
+                    "status": "optional-ability-profile",
+                    "tool": "kujo_ability_execute",
+                    "dependency": f'kujolang/kujo-cmd@{adapter["revision"]}',
+                    "ide": "qualification-pending",
+                    "cli": "qualification-pending",
+                }
+                if row["id"] in operations:
+                    row["kiro"]["optional_grok_gateway_tool"] = operations[row["id"]]
+            elif row["id"] in operations:
                 row["kiro"] = {
                     "status": "optional-upstream-workspace-server",
                     "tool": operations[row["id"]],

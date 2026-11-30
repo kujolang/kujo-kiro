@@ -155,11 +155,12 @@
         }
       ],
       "kiro": {
-        "status": "optional-upstream-workspace-server",
-        "tool": "kujo_discover",
-        "dependency": "kujolang/kujo-cursor@90fbd747ac78c3eeb161934b33de0db7a138b0ef",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "optional_grok_gateway_tool": "kujo_discover"
       }
     },
     {
@@ -347,11 +348,12 @@
         }
       ],
       "kiro": {
-        "status": "optional-upstream-workspace-server",
-        "tool": "kujo_receipts",
-        "dependency": "kujolang/kujo-cursor@90fbd747ac78c3eeb161934b33de0db7a138b0ef",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "optional_grok_gateway_tool": "kujo_receipts"
       }
     },
     {
@@ -623,8 +625,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -855,11 +858,12 @@
         }
       ],
       "kiro": {
-        "status": "optional-upstream-workspace-server",
-        "tool": "kujo_execute",
-        "dependency": "kujolang/kujo-cursor@90fbd747ac78c3eeb161934b33de0db7a138b0ef",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "optional_grok_gateway_tool": "kujo_execute"
       }
     },
     {
@@ -1029,8 +1033,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -1787,8 +1792,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -1989,8 +1995,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -2206,8 +2213,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -2399,8 +2407,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -2638,8 +2647,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -2843,8 +2853,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -4298,8 +4309,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -4491,8 +4503,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -4693,8 +4706,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -4864,8 +4878,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -5069,8 +5084,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -5380,8 +5396,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -5970,8 +5987,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -8781,8 +8799,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -8990,8 +9009,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -9199,8 +9219,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -9411,11 +9432,12 @@
         }
       ],
       "kiro": {
-        "status": "optional-upstream-workspace-server",
-        "tool": "kujo_execute",
-        "dependency": "kujolang/kujo-cursor@90fbd747ac78c3eeb161934b33de0db7a138b0ef",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "optional_grok_gateway_tool": "kujo_execute"
       }
     },
     {
@@ -9666,8 +9688,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -9888,8 +9911,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -10223,8 +10247,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -10486,8 +10511,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -10809,8 +10835,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -10996,8 +11023,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -11299,8 +11327,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -11838,8 +11867,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -12064,8 +12094,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -12244,11 +12275,12 @@
         }
       ],
       "kiro": {
-        "status": "optional-upstream-workspace-server",
-        "tool": "kujo_execute",
-        "dependency": "kujolang/kujo-cursor@90fbd747ac78c3eeb161934b33de0db7a138b0ef",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "optional_grok_gateway_tool": "kujo_execute"
       }
     },
     {
@@ -12466,8 +12498,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -12671,8 +12704,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -12946,8 +12980,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -13155,8 +13190,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -13325,8 +13361,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -13640,8 +13677,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -13738,8 +13776,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -13836,8 +13875,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -13934,8 +13974,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }
@@ -14016,8 +14057,9 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
         "cli": "qualification-pending"
       }

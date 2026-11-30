@@ -53,13 +53,13 @@ export async function privateDirectory(path) {
   }
 }
 
-export function run(command, argv, input, { cwd = root, signal, moduleRoot, timeout = 8000 } = {}) {
+export function run(command, argv, input, { cwd = root, signal, moduleRoot, timeout = 8000, environment = {}, captureExit = false, group = true } = {}) {
   return new Promise((done, reject) => {
     if (signal?.aborted) return reject(new Error('Cancelled.'));
     const child = spawn(command, argv, {
       cwd,
-      env: { PATH: '/usr/bin:/bin', LANG: 'C', ...(moduleRoot ? { KUJO_MODULE_PATH: moduleRoot } : {}) },
-      detached: true, stdio: ['pipe', 'pipe', 'ignore'],
+      env: { PATH: '/usr/bin:/bin', LANG: 'C', ...(moduleRoot ? { KUJO_MODULE_PATH: moduleRoot } : {}), ...environment },
+      detached: group, stdio: ['pipe', 'pipe', 'ignore'],
     });
     const chunks = [];
     let size = 0;
@@ -67,7 +67,10 @@ export function run(command, argv, input, { cwd = root, signal, moduleRoot, time
     function stop(reason) {
       stopped ??= reason;
       if (!child.pid) return;
-      try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
+      if (!group) child.kill('SIGKILL');
+      else {
+        try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
+      }
     }
     const abort = () => stop('Cancelled.');
     signal?.addEventListener('abort', abort, { once: true });
@@ -82,8 +85,9 @@ export function run(command, argv, input, { cwd = root, signal, moduleRoot, time
     child.once('close', code => {
       clearTimeout(timer);
       signal?.removeEventListener('abort', abort);
-      if (stopped || code !== 0) reject(new Error(stopped || 'Kujo worker failed.'));
-      else done(Buffer.concat(chunks).toString());
+      const stdout = Buffer.concat(chunks).toString();
+      if (stopped || !captureExit && code !== 0) reject(new Error(stopped || 'Kujo worker failed.'));
+      else done(captureExit ? { code, stdout } : stdout);
     });
     child.stdin.end(input === undefined ? undefined : JSON.stringify(input));
   });

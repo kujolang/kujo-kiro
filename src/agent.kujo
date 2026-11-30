@@ -1,0 +1,46 @@
+func convert(req) {
+    manifest := req["manifest"]
+    id := req["id"]
+    if manifest["schema"] != "kujo.agent.manifest/v1" || manifest["id"] != id {
+        return {"ok": false, "code": "invalid_agent_manifest"}
+    }
+    max := manifest["permissions"]["maximum"]
+    if (max != "OBSERVE" && max != "PROPOSE") || len(manifest["capabilities"]["required"]) > 0 ||
+        len(manifest["workflows"]) > 0 {
+        return {"ok": false, "code": "native_agent_mapping_required"}
+    }
+    name := "kujo-" + replace(id, ".", "-")
+    tool_list := ["read", "@kujo-kiro/kujo_spec_status", "@kujo-kiro/kujo_evidence",
+        "@kujo-kiro/kujo_catalog_inspect", "@kujo-kiro/kujo_ability_inspect"]
+    denied := ["fs_write", "shell", "web_fetch", "web_search", "sandbox_network"]
+    rules := []
+    for capability in denied { rules = push(rules, {"capability": capability, "match": ["*"], "effect": "deny"}) }
+    delegates := []
+    for agent in req["delegates"] {
+        target := "kujo-" + replace(agent, ".", "-")
+        tool_list = push(tool_list, "subagent/" + target)
+        delegates = push(delegates, target)
+    }
+    if len(delegates) > 0 {
+        rules = push(rules, {"capability": "subagent", "match": delegates, "effect": "ask"})
+    } else {
+        rules = push(rules, {"capability": "subagent", "match": ["*"], "effect": "deny"})
+    }
+    prompt := req["instructions"] + "\n\n## Kiro adapter boundary\nReturn observations or proposals for the operator. Use the configured read-only selectors. Apply the canonical handoff shape in your reply. Kiro owns your model and host approvals.\n"
+    if has_key(manifest, "handoff") == 1 {
+        prompt = prompt + "\nCanonical handoff contract: " + to_json(manifest["handoff"]) + "\n"
+    }
+    return {"ok": true, "name": name, "profile": {"name": name,
+        "description": manifest["name"] + " from the Kujo Agent Registry with read-only Kiro tools.",
+        "prompt": prompt, "includeMcpJson": true, "includePowers": false,
+        "tools": tool_list, "permissions": {"rules": rules}}, "source_agent": id,
+        "unsupported": {"canonical_tools": manifest["tools"]["allowed"],
+        "model_tier": manifest["classification"]["model_tier"], "structured_handoff_enforcement": false,
+        "chain_relationships": false}, "delegates": delegates}
+}
+
+try {
+    print(to_json(convert(parse_json(read_stdin(131072)))))
+} except err {
+    print(to_json({"ok": false, "code": "invalid_agent_manifest"}))
+}

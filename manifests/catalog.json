@@ -18,11 +18,12 @@
     "dependency": null,
     "hermes_baseline": true,
     "kiro": {
-      "status": "optional-upstream-workspace-server",
-      "tool": "kujo_discover",
-      "dependency": "kujolang/kujo-cursor@90fbd747ac78c3eeb161934b33de0db7a138b0ef",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
-      "cli": "qualification-pending"
+      "cli": "qualification-pending",
+      "optional_grok_gateway_tool": "kujo_discover"
     }
   },
   {
@@ -44,11 +45,12 @@
     "dependency": null,
     "hermes_baseline": true,
     "kiro": {
-      "status": "optional-upstream-workspace-server",
-      "tool": "kujo_receipts",
-      "dependency": "kujolang/kujo-cursor@90fbd747ac78c3eeb161934b33de0db7a138b0ef",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
-      "cli": "qualification-pending"
+      "cli": "qualification-pending",
+      "optional_grok_gateway_tool": "kujo_receipts"
     }
   },
   {
@@ -67,8 +69,9 @@
     "dependency": "casefile",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -92,11 +95,12 @@
     "dependency": "changebucket",
     "hermes_baseline": true,
     "kiro": {
-      "status": "optional-upstream-workspace-server",
-      "tool": "kujo_execute",
-      "dependency": "kujolang/kujo-cursor@90fbd747ac78c3eeb161934b33de0db7a138b0ef",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
-      "cli": "qualification-pending"
+      "cli": "qualification-pending",
+      "optional_grok_gateway_tool": "kujo_execute"
     }
   },
   {
@@ -117,8 +121,9 @@
     "dependency": "concord",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -201,8 +206,9 @@
     "dependency": "dispatch",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -222,8 +228,9 @@
     "dependency": "dispatch",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -246,8 +253,9 @@
     "dependency": "dossier",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -270,8 +278,9 @@
     "dependency": "dossier",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -292,8 +301,9 @@
     "dependency": "eval",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -316,8 +326,9 @@
     "dependency": "fence",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -548,8 +559,9 @@
     "dependency": "howl",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -572,8 +584,9 @@
     "dependency": "howl",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -593,8 +606,9 @@
     "dependency": "kennel",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -615,8 +629,9 @@
     "dependency": "kennel",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -639,8 +654,9 @@
     "dependency": "lens",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -661,8 +677,9 @@
     "dependency": "lens",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -724,8 +741,9 @@
     "dependency": "muzzle",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1197,8 +1215,9 @@
     "dependency": "packwrite",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1221,8 +1240,9 @@
     "dependency": "packwrite",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1245,8 +1265,9 @@
     "dependency": "packwrite",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1270,11 +1291,12 @@
     "dependency": "patchbrief",
     "hermes_baseline": true,
     "kiro": {
-      "status": "optional-upstream-workspace-server",
-      "tool": "kujo_execute",
-      "dependency": "kujolang/kujo-cursor@90fbd747ac78c3eeb161934b33de0db7a138b0ef",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
-      "cli": "qualification-pending"
+      "cli": "qualification-pending",
+      "optional_grok_gateway_tool": "kujo_execute"
     }
   },
   {
@@ -1292,8 +1314,9 @@
     "dependency": "rag",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1313,8 +1336,9 @@
     "dependency": "rag",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1335,8 +1359,9 @@
     "dependency": "redact",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1357,8 +1382,9 @@
     "dependency": "redact",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1379,8 +1405,9 @@
     "dependency": "runledger",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1401,8 +1428,9 @@
     "dependency": "runledger",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1423,8 +1451,9 @@
     "dependency": "runledger",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1510,8 +1539,9 @@
     "dependency": "scent",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1535,8 +1565,9 @@
     "dependency": "scout",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1560,11 +1591,12 @@
     "dependency": "shipcheck",
     "hermes_baseline": true,
     "kiro": {
-      "status": "optional-upstream-workspace-server",
-      "tool": "kujo_execute",
-      "dependency": "kujolang/kujo-cursor@90fbd747ac78c3eeb161934b33de0db7a138b0ef",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
-      "cli": "qualification-pending"
+      "cli": "qualification-pending",
+      "optional_grok_gateway_tool": "kujo_execute"
     }
   },
   {
@@ -1585,8 +1617,9 @@
     "dependency": "spec",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1609,8 +1642,9 @@
     "dependency": "tribunal",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1631,8 +1665,9 @@
     "dependency": "tribunal",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1655,8 +1690,9 @@
     "dependency": "versionseal",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1676,8 +1712,9 @@
     "dependency": "watchdog",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1698,8 +1735,9 @@
     "dependency": "watchdog",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1719,8 +1757,9 @@
     "dependency": "workcell",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1740,8 +1779,9 @@
     "dependency": "workcell",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1761,8 +1801,9 @@
     "dependency": "workcell",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }
@@ -1782,8 +1823,9 @@
     "dependency": "workcell",
     "hermes_baseline": true,
     "kiro": {
-      "status": "discovery-only",
-      "tool": "kujo_catalog_inspect",
+      "status": "optional-ability-profile",
+      "tool": "kujo_ability_execute",
+      "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
       "ide": "qualification-pending",
       "cli": "qualification-pending"
     }

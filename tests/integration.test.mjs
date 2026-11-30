@@ -263,6 +263,10 @@ test('local Kujo Spec export preserves acceptance IDs and refuses ambiguous crit
     '1. The p95 response time shall be below 100 ms in the agreed load fixture.'));
   const exported = ctx.execute('export-spec');
   assert.equal(exported.status, 'draft');
+  const factory = ctx.execute('factory-draft');
+  assert.equal(factory.schema, 'kujo.factory.mission-input/v1');
+  assert.equal(factory.type, 'idea-to-specification');
+  assert.match(factory.mission, /\[3\.1\]/);
   assert.equal(exported.acceptance_criteria.length, 4);
   assert.match(exported.acceptance_criteria[3], /^\[3\.1\] The p95 response time/);
   assert.deepEqual(exported.likely_files, ['requirements.md', 'design.md', 'tasks.md'].map(name => nativeSpec + '/' + name));
@@ -307,4 +311,98 @@ test('installer can register the unmodified upstream Grok Build launcher separat
   assert.equal(config.mcpServers['kujo-review'].autoApprove, undefined);
   assert.equal(ctx.uninstall().status, 0);
   assert.equal(JSON.parse(await readFile(configPath)).mcpServers['kujo-review'], undefined);
+});
+test('canonical Ability profiles enforce approval and call canonical Dispatch, Workcell, and RunLedger', async t => {
+  const { binding: loadBinding } = await import('../src/workspace.mjs');
+  const { executeAbility } = await import('../src/ability.mjs');
+  const sources = process.env.KUJO_ABILITY_SOURCES || join(root, '..');
+  const adapter = process.env.KUJO_CMD_ADAPTER || join(sources, 'kujo-cmd');
+  for (const item of [join(adapter, 'catalog/abilities.json'), join(sources, 'dispatch/dispatch.kujo'),
+    join(sources, 'workcell/workcell.json'), join(sources, 'runledger/runledger.kujo')]) {
+    if (!(await realpath(item).catch(() => null))) return t.skip('Canonical Ability source fixtures are unavailable.');
+  }
+  const ctx = await fixture(t, ['--ability-profile', 'full', '--ability-adapter', adapter, '--ability-sources', sources]);
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', ctx.workspace, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git('init', '-q');
+  await cp(join(sources, 'dispatch/examples/workflows/custom-review.json'), join(ctx.workspace, 'workflow.json'));
+  await cp(join(sources, 'workcell/workcell.json'), join(ctx.workspace, 'workcell.json'));
+  git('add', 'workflow.json', 'workcell.json', '.kiro/specs', 'output');
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'Fixture');
+  const config = await loadBinding(ctx.binding);
+  const invoke = (action, input) => executeAbility(config, action, input);
+  const listed = await invoke('list', {});
+  assert.equal(listed.profile, 'full');
+  assert.equal(listed.abilities.length + listed.unavailable.length, 49);
+  const call = (id, input, invocation = 'fixture') => ({ request: { id, invocation, input }, surface: 'mcp' });
+  for (const [id, input] of [['kujo.dispatch.workflow.validate', { workflow_file: 'workflow.json' }],
+    ['kujo.workcell.definition.inspect', { file: 'workcell.json' }]]) {
+    const outcome = await invoke('execute', call(id, input));
+    assert.equal(outcome.ok, true, JSON.stringify(outcome));
+    assert.equal(outcome.receipt.host, 'kiro');
+    assert.equal((await invoke('receipt', { id: outcome.receipt.receipt_id })).receipt.status, 'succeeded');
+  }
+  const request = call('kujo.runledger.runs.start', {
+    provider: 'fixture', model: 'fixture', task: 'Kiro check', prompt_file: 'output/price.txt',
+  }, 'ledger-fixture');
+  const planned = await invoke('plan', request);
+  assert.equal(planned.plan.approval_required, true);
+  assert.equal(planned.plan.input, undefined);
+  assert.equal(planned.plan.input_files_sha256.prompt_file, digest('USD 60\n'));
+  const actual = { ...request, planDigest: planned.plan.plan_digest };
+  assert.equal((await invoke('execute', actual)).code, 'ability_approval_required');
+  const approval = await invoke('approve', actual);
+  assert.ok(approval.approval_id);
+  await writeFile(join(ctx.workspace, 'output/price.txt'), 'changed');
+  assert.equal((await invoke('execute', { ...actual, approvalId: approval.approval_id })).code, 'ability_plan_changed');
+  await writeFile(join(ctx.workspace, 'output/price.txt'), 'USD 60\n');
+  const executed = await invoke('execute', { ...actual, approvalId: approval.approval_id });
+  assert.equal(executed.ok, true, JSON.stringify(executed));
+  assert.equal(executed.receipt.approval_state, 'consumed');
+  assert.equal((await invoke('execute', { ...actual, approvalId: approval.approval_id })).replayed, true);
+  assert.equal(ctx.install('--ability-profile', 'off').status, 0);
+  assert.equal((await executeAbility(await loadBinding(ctx.binding), 'list', {})).code, 'ability_profile_disabled');
+});
+
+test('projects and removes a bounded native registry agent and rejects an effectful agent', async t => {
+  const registry = process.env.KUJO_AGENT_REGISTRY || join(root, '..', 'kujo-agents');
+  if (!(await realpath(join(registry, 'agent-registry.json')).catch(() => null))) return t.skip('Agent Registry fixture is unavailable.');
+  const ctx = await fixture(t, ['--agents', 'chain.code-reviewer', '--agent-registry', registry]);
+  const profile = join(ctx.workspace, '.kiro/agents/kujo-chain-code-reviewer.json');
+  const value = JSON.parse(await readFile(profile));
+  assert.ok(value.permissions.rules.some(rule => rule.capability === 'subagent' && rule.effect === 'deny'));
+  assert.ok(value.tools.includes('@kujo-kiro/kujo_spec_status'));
+  assert.ok(!value.tools.includes('@kujo-kiro/kujo_ability_execute'));
+  assert.equal(ctx.install('--agents', 'chain.general-commander,chain.code-reviewer', '--agent-registry', registry,
+    '--delegate-to', 'chain.code-reviewer').status, 0);
+  const commander = JSON.parse(await readFile(join(ctx.workspace, '.kiro/agents/kujo-chain-general-commander.json')));
+  assert.ok(commander.tools.includes('subagent/kujo-chain-code-reviewer'));
+  assert.deepEqual(commander.permissions.rules.find(rule => rule.capability === 'subagent').match, ['kujo-chain-code-reviewer']);
+  const fixtureRegistry = join(ctx.state, 'registry');
+  await mkdir(join(fixtureRegistry, 'chain-of-command', 'code-reviewer'), { recursive: true });
+  await cp(join(registry, 'agent-registry.json'), join(fixtureRegistry, 'agent-registry.json'));
+  await cp(join(registry, 'chain-of-command/code-reviewer/AGENT.md'), join(fixtureRegistry, 'chain-of-command/code-reviewer/AGENT.md'));
+  const manifest = JSON.parse(await readFile(join(registry, 'chain-of-command/code-reviewer/manifest.json')));
+  manifest.permissions.maximum = 'APPLY';
+  await writeFile(join(fixtureRegistry, 'chain-of-command/code-reviewer/manifest.json'), JSON.stringify(manifest));
+  assert.equal(ctx.install('--agents', 'chain.code-reviewer', '--agent-registry', fixtureRegistry).status, 1);
+  assert.equal(ctx.uninstall().status, 0);
+  await assert.rejects(readFile(profile), { code: 'ENOENT' });
+});
+
+test('operator connector registration stays workspace scoped and preserves approvals', async t => {
+  const ctx = await fixture(t);
+  const external = join(ctx.state, 'software-factory');
+  await mkdir(join(external, 'bin'), { recursive: true });
+  await writeFile(join(external, 'bin/software-factory.mjs'), 'process.exit(0);');
+  assert.equal(ctx.install('--software-factory', external).status, 0);
+  const mcp = join(ctx.workspace, '.kiro/settings/mcp.json');
+  const configs = JSON.parse(await readFile(mcp)).mcpServers;
+  assert.equal(configs['kujo-software-factory'].autoApprove, undefined);
+  assert.equal(configs['kujo-software-factory'].args.at(-1), 'software');
+  assert.equal(ctx.install('--collaboration', ctx.workspace).status, 1);
+  assert.equal(ctx.install('--software-factory', 'off').status, 0);
+  assert.equal(JSON.parse(await readFile(mcp)).mcpServers['kujo-software-factory'], undefined);
 });

@@ -1,0 +1,14 @@
+req := parse_json(read_stdin(131072))
+contract := req["contract"]
+mission := contract["name"] + "\n" + contract["goal"] + "\n\nAcceptance criteria:\n"
+for criterion in contract["acceptance_criteria"] { mission = mission + "- " + criterion + "\n" }
+if len(mission) > 12000 {
+    print(to_json({"ok": false, "code": "mission_limit", "message": "Select a smaller specification for the canonical Software Factory input."}))
+} else {
+    draft := {"schema": "kujo.factory.mission-input/v1", "type": "idea-to-specification", "mission": mission}
+    if req["pack"] != "" {
+        draft["type"] = "new-application"
+        draft["pack"] = req["pack"]
+    }
+    print(to_json(draft))
+}

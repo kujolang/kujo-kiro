@@ -7,6 +7,7 @@ const text = (maxLength, pattern) => ({ type: 'string', maxLength, ...(pattern ?
 const id = text(128);
 const spec = text(64, slug.source);
 const requirement = text(8, '^\\d{1,8}$');
+const request = schema({ id, invocation: text(96, '^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$'), input: { type: 'object' } }, ['id', 'invocation', 'input']);
 const kinds = ['ability', 'host-capability', 'factory', 'agent', 'skill', 'workflow'];
 function tool(name, description, inputSchema, readOnlyHint = true) {
   return { name: 'kujo_' + name, description, inputSchema,
@@ -22,6 +23,13 @@ const definitions = {
   contract: tool('spec_contract', 'Preview the deterministic Eval suite for operator-bound criteria.', schema({ spec }, ['spec'])),
   verify: tool('spec_verify', 'Run pre-authorized local digest checks and create an evidence receipt.',
     schema({ spec, requirement }, ['spec']), false),
+  'ability-list': tool('ability_list', 'List the installed canonical Abilities enabled by the operator profile.',
+    schema({ query: text(120) })),
+  'ability-inspect': tool('ability_inspect', 'Read the canonical schema and effects for an installed Ability.', schema({ id }, ['id'])),
+  'ability-plan': tool('ability_plan', 'Prepare a digest-bound plan for an installed Ability before asking the operator to approve it.',
+    schema({ request }, ['request'])),
+  'ability-execute': tool('ability_execute', 'Run an installed Ability. Effectful calls require a terminal-issued, one-use approval.',
+    schema({ request, planDigest: text(64, '^[a-f0-9]{64}$'), approvalId: text(64, '^approval-[a-f0-9-]{36}$') }, ['request']), false),
   evidence: tool('evidence', 'Read one local requirement verification receipt by ID.', schema({ id }, ['id'])),
 };
 
@@ -30,6 +38,7 @@ function argumentsValid(input, contract) {
   return Object.entries(input).every(([key, value]) => {
     const rule = Object.hasOwn(contract.properties, key) && contract.properties[key];
     if (!rule) return false;
+    if (rule.type === 'object') return rule.properties ? argumentsValid(value, rule) : object(value);
     if (rule.type === 'integer') return Number.isInteger(value) && value >= rule.minimum && value <= rule.maximum;
     return typeof value === 'string' && (!rule.maxLength || value.length <= rule.maxLength) &&
       (!rule.enum || rule.enum.includes(value)) && (!rule.pattern || new RegExp(rule.pattern).test(value));
@@ -62,11 +71,13 @@ async function dispatch(id, method, params, signal) {
   if (method === 'ping') return response(id, {});
   if (method === 'tools/list') {
     let verify = false;
+    let ability = false;
     try {
       const config = await binding(bindingPath);
+      ability = Boolean(config.enabled && config.ability);
       verify = Boolean(config.enabled && config.eval && Object.keys(config.bindings).length);
     } catch { /* Doctor remains discoverable with missing configuration. */ }
-    return response(id, { tools: Object.entries(definitions).filter(([key]) => key !== 'verify' || verify).map(([, entry]) => entry) });
+    return response(id, { tools: Object.entries(definitions).filter(([key]) => (key !== 'verify' || verify) && (!key.startsWith('ability-') || ability)).map(([, entry]) => entry) });
   }
   if (method !== 'tools/call') return error(id, -32601, 'Unknown method.');
   const entry = Object.entries(definitions).find(([, item]) => item.name === params.name);
@@ -75,7 +86,7 @@ async function dispatch(id, method, params, signal) {
   const [operation] = entry;
   let result;
   try {
-    result = await call(operation, operation === 'discover' ? { query: '', kind: '', offset: 0, ...input } : input, signal);
+    result = await call(operation, operation === 'discover' ? { query: '', kind: '', offset: 0, ...input } : operation === 'ability-execute' ? { ...input, surface: 'mcp' } : input, signal);
   } catch (problem) {
     result = publicError(problem);
   }

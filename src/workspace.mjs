@@ -1,3 +1,4 @@
+import { executeAbility } from './ability.mjs';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -79,10 +80,13 @@ export function service(bindingPath) {
     await (checked ??= checkRuntime(config.runtime).catch(error => { checked = undefined; throw error; }));
     const directory = join(config.state, 'evidence');
     await privateDirectory(directory);
+    if (operation.startsWith('ability-')) {
+      return executeAbility(config, operation.slice('ability-'.length), input, signal);
+    }
     if (operation === 'doctor') {
       if (config.eval) await checkEval(config.eval);
       return { ok: true, version, runtime: runtimeVersion, workspace_bound: true,
-        eval: config.eval ? evalRevision : null, verification_specs: Object.keys(config.bindings).length };
+        eval: config.eval ? evalRevision : null, verification_specs: Object.keys(config.bindings).length, ability_profile: config.ability?.profile || null };
     }
     if (operation === 'discover' || operation === 'inspect') {
       return worker(config.runtime, 'catalog.kujo', { operation, input, root }, { signal });
@@ -99,6 +103,10 @@ export function service(bindingPath) {
     const translate = () => worker(config.runtime, 'spec.kujo', request, runtime);
     const spec = await translate();
     if (!spec.ok) return spec;
+    if (operation === 'factory-draft') {
+      if (!spec.kujo_spec) return failure('manual_translation_required', 'Review unnumbered or ambiguous criteria before drafting a mission.');
+      return worker(config.runtime, 'factory-draft.kujo', { contract: spec.kujo_spec, pack: input.pack || '' }, runtime);
+    }
     if (operation === 'export-spec') {
       return spec.kujo_spec || failure('manual_translation_required', 'Spec export requires unambiguous numbered criteria for each requirement.');
     }

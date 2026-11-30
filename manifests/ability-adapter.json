@@ -1,0 +1,21 @@
+{
+  "repository": "kujolang/kujo-cmd",
+  "revision": "f2c35c2d1fbbae8f26da85372e5288333b9f3058",
+  "sha256": {
+    ".generated/BUILD.json": "c43d853287f3b036169497632b6d8cb27d012a7251bd39f946da94b6ccf46a37",
+    ".generated/local-runtime.mjs": "cbb5935a9f075de40cb5e7c1adb1a07265224069343ad3372a782fd891e4e603",
+    "catalog/abilities.json": "7981517581a95c54f9f59cda4a84408e2551630db907598ee21d60ef4bcd89fc",
+    "catalog/profiles.json": "97ca773cdc5c6e80c59ac66a2eaaf85c8471bf8c7fa5f7b0db8791ef672b4f36",
+    "catalog/sources.json": "898590ea22e0e190ea4830995e4fde5402d5666a2cc338d2916f45b98f8bf11a",
+    "lib/app.mjs": "d37959607fa6acd214d547e15f969de48b6c20801e0607ee34d00ec20fdd4a82",
+    "lib/catalog.mjs": "ab998ac7362639646c0814c453a35cea29be1a5f3cf533fcdb9cf20ca2e96216",
+    "lib/executor.mjs": "45d720aaec602adafa4625ca8095843b254fd28139cc3c7353b0239ff07c5a8a",
+    "lib/install.mjs": "0521ed565aae2a952734254f39adec4fd01f271542440f39d59f194fea41f8d1",
+    "lib/installation.mjs": "f78c52815dc886768f95a15787efb98204c123c4e4110147fe37d76812a0473e",
+    "lib/io.mjs": "2d717d6eba74ccc89f3f0ee283a84c44ae20ec7a5739c6635dc9156d6a908804",
+    "lib/lens.mjs": "d90d4068fbe915f4f37cd69386c1ed0c04be94e462e5ce1af02b5022da061adf",
+    "lib/paths.mjs": "6beb7cb00b9da94ca6b1c88fe7d1a8d53c37d9db812a18e054b227b88e64d434",
+    "lib/process.mjs": "a334f3eb3603f6a599c2f0641c54e0b32245f543a0496da0d33e3c5ee67feda1",
+    "lib/version.mjs": "795df554a8b5848d2c6e9ed886c827008ff58f9c592f8886ff909c83dfaa0553"
+  }
+}

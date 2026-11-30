@@ -25,7 +25,21 @@ jobs:
           mkdir "$scratch/eval"
           curl --fail --silent --show-error --location https://codeload.github.com/kujolang/eval/tar.gz/aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2 -o "$scratch/eval.tar.gz"
           tar -xzf "$scratch/eval.tar.gz" -C "$scratch/eval" --strip-components=1
-          printf 'KUJO_BIN=%s\nKUJO_EVAL=%s\n' "$runtime" "$scratch/eval" >> "$GITHUB_ENV"
+          sources="$scratch/sources"
+          mkdir "$sources"
+          fetch_tree() {
+            name="$1"
+            revision="$2"
+            mkdir "$sources/$name"
+            curl --fail --silent --show-error --location "https://codeload.github.com/kujolang/$name/tar.gz/$revision" -o "$scratch/$name.tar.gz"
+            tar -xzf "$scratch/$name.tar.gz" -C "$sources/$name" --strip-components=1
+          }
+          fetch_tree kujo-cmd f2c35c2d1fbbae8f26da85372e5288333b9f3058
+          fetch_tree dispatch 43a29a107dd6c646d55d0261672bbc84e9266fc5
+          fetch_tree workcell 727c27f7e7b6cf991ddcbce6935e6061b73ab322
+          fetch_tree runledger c760e2fa3b4691a40750cf6a67fdd3115e16e7ce
+          fetch_tree kujo-agents b45fb845ad3b8a7c757ebeef800a5bd13fd6d1d4
+          printf 'KUJO_BIN=%s\nKUJO_EVAL=%s\nKUJO_CMD_ADAPTER=%s\nKUJO_ABILITY_SOURCES=%s\nKUJO_AGENT_REGISTRY=%s\n' "$runtime" "$scratch/eval" "$sources/kujo-cmd" "$sources" "$sources/kujo-agents" >> "$GITHUB_ENV"
       - run: npm test
       - run: npm run package && (cd dist && shasum -a 256 -c SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

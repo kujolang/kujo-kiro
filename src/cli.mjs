@@ -1,3 +1,7 @@
+import { projectAgents } from './agents.mjs';
+import { configureConnectors, serverName } from './connectors.mjs';
+import { createInterface } from 'node:readline/promises';
+import { prepareAbility } from './ability.mjs';
 import { randomUUID } from 'node:crypto';
 import { mkdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -107,6 +111,7 @@ async function configure(mode, values) {
     const document = before ? JSON.parse(before) : { mcpServers: {} };
     if (!object(document) || !object(document.mcpServers)) throw new Error('Expected a strict JSON Kiro MCP configuration with mcpServers.');
     const changes = [];
+    let agentProjections = [];
     const nameCheck = (name, replacement, owned) => {
       if (Object.hasOwn(document.mcpServers, name) &&
           JSON.stringify(document.mcpServers[name]) !== JSON.stringify(owned) &&
@@ -125,6 +130,11 @@ async function configure(mode, values) {
         const policyPath = outside(await realpath(values.policy), workspace);
         config.bindings = validatePolicy(JSON.parse(await boundedFile(policyPath, 65536, true)));
       }
+      if (values['ability-profile'] === 'off') delete config.ability;
+      else if (values['ability-profile'] || values['ability-adapter'] || values['ability-sources']) {
+        config.ability = await prepareAbility(config, { profile: values['ability-profile'] || config.ability?.profile || 'essentials',
+          adapter: values['ability-adapter'], sources: values['ability-sources'] });
+      }
       await directory(join(state, 'evidence'), 0o700);
       await privateDirectory(join(state, 'evidence'));
       const registration = runtimeConfig(process.execPath, [entry('mcp.mjs'), path]);
@@ -140,7 +150,27 @@ async function configure(mode, values) {
         config.review = review;
         document.mcpServers['kujo-review'] = review;
       }
-      for (const [type, name, data] of await assets(values, path)) {
+      const connectors = await configureConnectors(workspace.path, config.connectors, values);
+      const connectorRegistrations = {};
+      for (const name of new Set([...Object.keys(connectors), ...Object.keys(config.connectorRegistrations || {})])) {
+        const server = serverName(name);
+        const replacement = connectors[name] ? runtimeConfig(process.execPath, [entry('canonical-mcp.mjs'), path, name]) : undefined;
+        nameCheck(server, replacement, config.connectorRegistrations?.[name]);
+        if (replacement) {
+          connectorRegistrations[name] = replacement;
+          document.mcpServers[server] = replacement;
+        } else delete document.mcpServers[server];
+      }
+      config.connectors = connectors;
+      config.connectorRegistrations = connectorRegistrations;
+      const optionalAssets = await assets(values, path);
+      if (values['delegate-to'] && !values.agents) throw new Error('Select --agents when adding delegation.');
+      if (values.agents) {
+        const projected = await projectAgents(config, values.agents, values['agent-registry'], values['delegate-to']);
+        optionalAssets.push(...projected.files);
+        agentProjections = projected.unsupported;
+      }
+      for (const [type, name, data] of optionalAssets) {
         const folder = join(workspace.path, '.kiro', type);
         await directory(folder);
         const target = join(folder, name);
@@ -155,13 +185,14 @@ async function configure(mode, values) {
       }
       await atomic(path, existing, json(config));
     } else {
-      for (const [name, owned] of [[key, config.registration], ['kujo-review', config.review]]) {
+      for (const [name, owned] of [[key, config.registration], ['kujo-review', config.review],
+        ...Object.entries(config.connectorRegistrations || {}).map(([name, owned]) => [serverName(name), owned])]) {
         if (!owned) continue;
         nameCheck(name, undefined, owned);
         delete document.mcpServers[name];
       }
       for (const [asset, hash] of Object.entries(config.assets)) {
-        if (!/^(steering|hooks)\/kujo-[a-z]+\.(md|json)$/.test(asset)) throw new Error('Invalid owned asset path.');
+        if (!/^(steering|hooks|agents)\/kujo-[a-z0-9-]+\.(md|json)$/.test(asset)) throw new Error('Invalid owned asset path.');
         const target = join(workspace.path, '.kiro', asset);
         if (await realpath(join(target, '..')).catch(() => null) !== join(target, '..')) continue;
         const current = await optional(target);
@@ -170,13 +201,14 @@ async function configure(mode, values) {
     }
     if (mode === 'uninstall') {
       config.enabled = false;
+      if (config.ability) config.ability.epoch = randomUUID();
       await atomic(path, existing, json(config));
     }
     const updated = Buffer.from(json(document));
     if (!before?.equals(updated)) await atomic(mcp, before, updated, before ? (await stat(mcp)).mode & 0o777 : 0o600);
     for (const change of changes) await atomic(...change, 0o644);
     return { ok: true, mode, workspace: workspace.path, binding: path,
-      evidence: join(state, 'evidence'), registered: mode === 'install', release: version };
+      evidence: join(state, 'evidence'), registered: mode === 'install', release: version, agent_projections: agentProjections };
   } finally {
     await rm(lock, { recursive: true, force: true });
   }
@@ -185,21 +217,50 @@ async function configure(mode, values) {
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === '--help') {
-    console.log('kujo-kiro install|uninstall --workspace PATH [--kujo PATH] [--eval PATH] [--policy PATH]\n' +
-      'kujo-kiro doctor|status|contract|export-spec|verify|evidence --binding PATH [--spec ID] [--requirement ID] [--id RECEIPT]');
+    console.log('kujo-kiro install|uninstall --workspace PATH [--kujo PATH] [--eval PATH] [--policy PATH] [--ability-profile PROFILE]\n' +
+      'kujo-kiro doctor|status|contract|export-spec|factory-draft|verify|evidence --binding PATH [--spec ID] [--requirement ID] [--id RECEIPT]\n' +
+      'kujo-kiro ability-list|ability-inspect|ability-plan|ability-approve|ability-execute|ability-receipt --binding PATH');
     return;
   }
   const { values } = parseArgs({ args, options: Object.fromEntries([
+    'agent-registry', 'agents', 'delegate-to', 'pack', 'software-factory', 'factory-grant', 'factory-actions', 'collaboration', 'collaboration-db', 'collaboration-workspace',
+    'ability-profile', 'ability-adapter', 'ability-sources', 'request', 'plan-digest', 'approval-id', 'query',
     'workspace', 'kujo', 'eval', 'policy', 'state-directory', 'review-gateway', 'steering', 'hook', 'binding', 'spec', 'requirement', 'id',
   ].map(name => [name, { type: 'string' }])) });
   if (['install', 'uninstall'].includes(command)) {
     console.log(json(await configure(command, values)).trimEnd());
     return;
   }
-  if (!['doctor', 'status', 'contract', 'export-spec', 'verify', 'evidence', 'hook-check'].includes(command)) throw new Error('Unknown command.');
+  if (['ability-list', 'ability-inspect', 'ability-plan', 'ability-approve', 'ability-execute', 'ability-receipt'].includes(command)) {
+    const call = service(values.binding);
+    const input = { id: values.id, query: values.query, surface: 'cli',
+      planDigest: values['plan-digest'], approvalId: values['approval-id'] };
+    if (['ability-plan', 'ability-approve', 'ability-execute'].includes(command)) {
+      input.request = JSON.parse(await boundedFile(absoluteFile(values.request), 32768));
+    }
+    if (command === 'ability-approve') {
+      if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Approve from an interactive terminal.');
+      const preview = await call('ability-plan', input);
+      if (!preview.ok || preview.plan.plan_digest !== input.planDigest || !preview.plan.approval_required) {
+        throw new Error('Review a fresh, effectful Ability plan and supply its digest.');
+      }
+      const terminal = createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        console.log(json({ ...preview.plan, input: input.request.input }).trimEnd());
+        if (await terminal.question('Type approve to authorize this invocation: ') !== 'approve') {
+          throw new Error('Ability approval declined.');
+        }
+      } finally { terminal.close(); }
+    }
+    const result = await call(command, input);
+    console.log(json(result).trimEnd());
+    if (result.ok === false) process.exitCode = 1;
+    return;
+  }
+  if (!['doctor', 'status', 'contract', 'export-spec', 'factory-draft', 'verify', 'evidence', 'hook-check'].includes(command)) throw new Error('Unknown command.');
   const operation = command === 'hook-check' ? 'status' : command;
   let result;
-  try { result = await service(values.binding)(operation, { spec: values.spec, requirement: values.requirement, id: values.id }); }
+  try { result = await service(values.binding)(operation, { spec: values.spec, requirement: values.requirement, id: values.id, pack: values.pack ? absoluteFile(values.pack) : '' }); }
   catch (error) { result = publicError(error); }
   if (command === 'hook-check' && result.ok) {
     const counts = {};
