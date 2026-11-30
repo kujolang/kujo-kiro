@@ -1,25 +1,40 @@
 # Kujo Kiro
 
-Kujo Kiro connects Kiro specifications to locally executable acceptance checks and inspectable evidence. It lets you see which requirements a task addresses and whether the available evidence is current. It works with ordinary repositories and does not require a Kujo service account.
+[![Version](https://img.shields.io/badge/version-0.1.0-black)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+[![built with Kujo](https://img.shields.io/badge/built%20with-Kujo-white.svg)](https://github.com/kujolang/kujo)
+[![Status](https://img.shields.io/badge/status-release%20candidate-black)](docs/delivery.md)
 
-**0.1.0 is a local release candidate.** Offline verification passed. See the [delivery report](docs/delivery.md) for tested Kiro versions and outstanding release gates.
+Run local acceptance checks for [Kiro](https://kiro.dev/) specifications. Kujo links numbered requirements to design decisions and tasks, records what each approved check found, and flags stale evidence when the spec or checked artifact changes.
 
-## Install a workspace
+**Release candidate.** Local verification and Kiro CLI Power installation passed. Signed-in MCP execution in Kiro IDE and CLI still needs verification. [Delivery report](docs/delivery.md)
 
-Use a trusted local copy of this package, Node.js 22 or newer, and [Kujo 1.10.0](https://github.com/kujolang/kujo/releases/tag/v1.10.0).
+## Install
+
+Use Node.js 22 or newer and [Kujo 1.10.0](https://github.com/kujolang/kujo/releases/tag/v1.10.0). Clone this repository to a stable location outside the project you want Kiro to open.
 
 ```sh
+git clone git@github.com:kujolang/kujo-kiro.git
+cd kujo-kiro
 ./bin/kujo-kiro install --workspace /absolute/path/to/project --kujo "$(command -v kujo)"
 ```
 
-Open that project in Kiro, review the workspace trust and MCP prompts, and connect the `kujo-kiro` server. Use `kujo_doctor` to check the connection. Ask Kiro to call `kujo_spec_status` for an existing folder under `.kiro/specs`. In IDE, import the `power/` directory as a custom Power. CLI V3 can import the same directory with `kiro-cli powers install /absolute/path/to/kujo-kiro/power`.
+Open the bound project in Kiro and confirm the workspace trust and MCP prompts. Ask Kiro to run `kujo_doctor` to check the connection. For the optional Power, import the `power/` folder in the IDE or run `kiro-cli powers install /absolute/path/to/kujo-kiro/power` in CLI V3. [Installation and removal](docs/operations.md)
 
-- [Configuration, Kiro IDE and CLI, and troubleshooting](docs/operations.md)
-- [Spec translation, verification, and examples](docs/specs.md)
-- [Architecture and platform audit](docs/audit.md)
-- [Capability reference and matrix](docs/capabilities.md)
-- [Security and approvals](SECURITY.md)
-- [Development, testing, artifacts, and release](docs/release.md)
-- [Delivery report and evidence](docs/delivery.md)
+## First use
 
-MIT. [License](LICENSE)
+Ask Kiro to run `kujo_spec_status` with the name of a folder under `.kiro/specs/`. The result links each requirement to its source, related tasks, and current verification status. A checked task records implementation progress. Passing checks supply verification evidence.
+
+To run a check, install the pinned Eval source and bind a criterion to an approved artifact digest. Preview the check with `kujo_spec_contract`, run it with `kujo_spec_verify`, then look up its receipt with `kujo_evidence`. The checks and receipts stay on your machine. [Spec guide and pricing demo](docs/specs.md)
+
+## What it adds to Kiro
+
+| Area | Current support |
+| --- | --- |
+| Specs and verification | Requirement and task links, local Spec draft export, approved Eval file digest checks, and selective reverification. |
+| Evidence | Local checksummed receipts and requirement-level results. |
+| Native guidance | Two Power skills, optional steering, and read-only spec observation hooks. |
+| Repository review | Optional Grok Build gateway for PatchBrief, ChangeBucket, and ShipCheck. |
+| Discovery | Search and inspect Kujo Abilities, agents, skills, workflows, and factory descriptors. |
+
+[Capability reference](docs/capabilities.md) · [Platform audit](docs/audit.md) · [Security](SECURITY.md) · [Development and release](docs/release.md)
