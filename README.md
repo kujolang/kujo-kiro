@@ -7,7 +7,7 @@
 
 Run local acceptance checks for [Kiro](https://kiro.dev/) specifications. Kujo links numbered requirements to design decisions and tasks, records what each approved check found, and flags stale evidence when the spec or checked artifact changes.
 
-**Release candidate.** Local verification and Kiro CLI Power installation passed. Signed-in MCP execution in Kiro IDE and CLI still needs verification. [Delivery report](docs/delivery.md)
+**Release candidate.** Local verification and Kiro CLI Power installation passed. Signed-in MCP execution in Kiro IDE and CLI still needs verification. [Integration status](docs/integration-status.md)
 
 ## Install
 
@@ -33,8 +33,10 @@ To run a check, install the pinned Eval source and bind a criterion to an approv
 | --- | --- |
 | Specs and verification | Requirement and task links, local Spec draft export, approved Eval file digest checks, and selective reverification. |
 | Evidence | Local checksummed receipts and requirement-level results. |
-| Native guidance | Two Power skills, optional steering, and read-only spec observation hooks. |
+| Native guidance | Five Power skills, optional steering, and read-only spec observation hooks. |
+| Ability profiles | Canonical local execution and receipts for installed Kujo tools. Effectful calls use digest-bound approval. |
+| Agents and factories | Restricted Agent Registry profiles, optional named Kiro delegation, and canonical factory and collaboration connectors. |
 | Repository review | Optional Grok Build gateway for PatchBrief, ChangeBucket, and ShipCheck. |
 | Discovery | Search and inspect Kujo Abilities, agents, skills, workflows, and factory descriptors. |
 
-[Capability reference](docs/capabilities.md) · [Platform audit](docs/audit.md) · [Security](SECURITY.md) · [Development and release](docs/release.md)
+[Ability profiles and setup](docs/ability-profiles.md) · [Capability reference](docs/capabilities.md) · [Platform audit](docs/audit.md) · [Security](SECURITY.md) · [Development and release](docs/release.md)

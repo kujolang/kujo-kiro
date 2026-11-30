@@ -1,0 +1,56 @@
+# Run Kujo Abilities from Kiro
+
+Install the spec bridge as usual. Add the optional Ability profile when you want Kiro to call more canonical tools.
+
+```sh
+git clone https://github.com/kujolang/kujo-cmd.git /absolute/path/to/kujo-cmd
+git -C /absolute/path/to/kujo-cmd checkout --detach f2c35c2d1fbbae8f26da85372e5288333b9f3058
+
+./bin/kujo-kiro install --workspace /absolute/project --kujo "$(command -v kujo)" \
+  --ability-adapter /absolute/path/to/kujo-cmd \
+  --ability-sources /absolute/path/to/kujo-repos --ability-profile full
+```
+
+The adapter's code and catalogs are checked against the reviewed CMD revision. Kujo's canonical projects live beneath the operator's source directory. A project that is absent from that directory stays unavailable. The source directory is trusted operator configuration. Pin its checkouts before production use. The profile and its private approval state are tied to the registered workspace. Changing the profile leaves prior receipts intact. Set `--ability-profile off` to revoke it.
+
+The profiles follow CMD's `essentials`, `review`, `ship`, and `full` inventory. The full profile can expose 38 CMD contracts, four Workcell contracts, and seven Kiro adapters to existing factory commands. It uses four compact tool schemas regardless of the profile. The original inventory remains available for discovery alongside the installed profile.
+
+## Plan, approve and run
+
+1. Use `kujo_ability_list` to find the installed Ability and `kujo_ability_inspect` to read its canonical schema and effects.
+2. Give `kujo_ability_plan` a request with `id`, a unique `invocation`, and `input`. For file-backed operations the plan contains input hashes. Save the exact request JSON locally for approval.
+3. For an effectful call, review it at a terminal. Kujo prints the inputs and asks for explicit approval.
+
+```sh
+./bin/kujo-kiro ability-approve --binding /absolute/private/binding.json \
+  --request /absolute/request.json --plan-digest REVIEWED_DIGEST
+```
+
+4. Pass the same request, `planDigest`, and `approvalId` to `kujo_ability_execute`. Kiro's own tool approval still applies. For a read-only Ability, pass the request alone.
+5. Inspect the returned receipt summary. Use `ability-receipt --binding PATH --id RECEIPT` for full diagnostics locally. Receipt logs and approval state are under the workspace's private `abilities/` directory.
+
+Changing the request or a hashed input invalidates the approval. Approvals expire and are spent once. Keyed operations return retained evidence for an identical replay. Treat an interrupted run as unresolved until you inspect the receipt and canonical artifacts. The input file list covers named file inputs, while the tools still use their own rules for referenced files, repositories, services, and containers. Review those dependencies when approving a workflow. The local execution boundary trusts your installed source checkouts and the OS user that runs them.
+
+## Workflows and isolation
+
+- **Dispatch.** Validate and run a workspace workflow through the canonical engine. Kujo Kiro passes workspace-relative workflow and output paths to Dispatch and leaves its internal approval gates in place. If Dispatch requires a source directory, use its standard workspace layout at `examples/research-report/sources/`. Check the Dispatch run status separately from the invocation receipt. Source checkout and provider configuration determine which workflows can execute. The adapter strips inherited credentials and supplies no paid provider configuration.
+- **Workcell.** The full profile adds validate, inspect, doctor and run. Use a clean Git fixture and a working local Docker or Podman engine. The Kiro run binding accepts the local v1 definition with network off, a read-only root, a pre-existing image, no secrets or host integrations, and a bounded timeout. Use the upstream receipt, manifest, recovery, and verification commands to assess execution.
+- **Other tools.** Eval, RunLedger, ShipCheck, Casefile, Concord, Lens, Muzzle, RAG, PackWrite, Howl and the rest of the CMD profile run through their canonical tools when installed. Browser and service operations keep their own dependencies and approvals. The [matrix](../manifests/abilities.json) marks which of the audited contracts have bindings.
+
+## Agents and collaboration
+
+Install a registry agent with `--agent-registry /absolute/kujo-agents --agents chain.code-reviewer`. A comma-separated list or `team:PACKAGE` selects more profiles. The installer rejects a selection whose required capabilities, workflows or permission limits cannot be mapped. Each generated Kiro agent exposes read-only tools and reports unsupported canonical tool selectors, model tiers, handoff enforcement, and chain rules. The registry's prompt and handoff contract remain attached for review. User-edited profiles remain user-owned.
+
+For Kiro-native review delegation, select General Commander and its specialists in the same installation and pass `--delegate-to chain.code-reviewer` (or a comma-separated list). The commander can ask Kiro to start only those named subagents. Specialists have no delegation tool. Kiro manages the model and permission prompts. The native delegation execution path remains unqualified on signed-in Kiro.
+
+Agent Collaboration uses its canonical local SQLite workspace. Enroll the roster with its operator CLI first. Register its read-side MCP server with `--collaboration /absolute/agent-collaboration --collaboration-db /absolute/private-db-directory --collaboration-workspace WORKSPACE_ID`. The server exposes roster and delivery status only. Slack, Matrix, external messages and collaboration writes follow the canonical operator workflows. [Kiro custom agents](https://kiro.dev/docs/custom-agents/configuration-reference/) · [Kiro permission rules](https://kiro.dev/docs/permissions/)
+
+## Factories
+
+Software Factory provides a separate canonical MCP server. Use `--software-factory /absolute/software-factory` after installing its dependencies. The default server exposes discovery, mission planning, status and evidence. Run `factory-draft --binding PATH --spec SPEC` in a terminal to derive a reviewed mission input from numbered criteria. Pass `--pack /absolute/sealed-pack.json` for the application route. Run the canonical `factory_validate_workflow` tool to check admission.
+
+For controlled submission, provide your own private, expiring canonical `--factory-grant PATH` and `--factory-actions prepare,submit,cancel,request-approval` or a narrower action list. The Software Factory controller owns the launch, cancellation, progress and source-bound release evidence. Grants and tools are separate from Kiro's approvals. The signed-in mission execution flow still needs a qualified provider and execution environment.
+
+WebOps, Publishing House, Product Launch and VideoOps have fixed CLI bindings in the full Ability profile. The WebOps run explicitly selects `fixture` or `live`. Publishing, Product Launch and WebOps expose their native verification command. The VideoOps binding uses its documented run command. Inspect the schemas before approval. Their own controller setup, credentials and execution evidence apply. Live factory runs remain unqualified for this integration.
+
+Disable individual connectors with `--software-factory off` or `--collaboration off`. Clearing Software Factory control with `--factory-grant off` restores its read-only server.

@@ -1,0 +1,28 @@
+[
+  {
+    "name": "kujo-software-factory",
+    "server": {
+      "name": "kujo-software-factory",
+      "version": "0.2.0"
+    },
+    "tools": 11,
+    "call": "factory_validate_workflow",
+    "domain_result": {
+      "schema": "kujo.factory.mission-admission/v1",
+      "ok": true,
+      "executionAuthorized": false
+    }
+  },
+  {
+    "name": "kujo-collaboration",
+    "server": {
+      "name": "kujo-agent-collaboration-read",
+      "version": "0.1.0"
+    },
+    "tools": 2,
+    "call": "collaboration_roster",
+    "domain_result": {
+      "entries": 1
+    }
+  }
+]

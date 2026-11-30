@@ -3,6 +3,17 @@
   "name": "kujo-kiro",
   "version": "0.1.0",
   "description": "Trace Kiro specifications to local Kujo verification and evidence.",
-  "author": { "name": "Kujo" },
-  "keywords": ["Kujo", "acceptance criteria", "verification evidence", "release readiness"]
+  "author": {
+    "name": "Kujo"
+  },
+  "keywords": [
+    "Kujo",
+    "acceptance criteria",
+    "verification evidence",
+    "release readiness",
+    "Kujo Ability",
+    "Dispatch",
+    "Workcell",
+    "Software Factory"
+  ]
 }

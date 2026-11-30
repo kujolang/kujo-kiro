@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added opt-in canonical Ability profiles, content-bound approvals, private receipt inspection, and Workcell and Dispatch bindings.
+- Added restricted native Agent Registry projections, named delegation, and workspace-bound canonical factory and collaboration connections.
+- Added local Software Factory mission drafts from Kiro specifications.
+
 ## 0.1.0 candidate
 
 - Added a workspace-bound Kiro MCP server, local Power and optional steering and observation hooks.

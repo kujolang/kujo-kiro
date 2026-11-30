@@ -4,7 +4,7 @@
 
 The installer registers a project-local stdio MCP server in `.kiro/settings/mcp.json`. Use an absolute workspace and a stable package location outside the project. The binding prints its private configuration and evidence paths. Use the same install command for an upgrade. Install a new package at a stable path, run its installer against the existing workspace, and reconnect the server in Kiro.
 
-In the IDE, open the workspace MCP settings from the Command Palette and enable Kujo on that workspace after reviewing Kiro's trust prompts. Use the Powers panel to import `power/` from a folder. In CLI V3, start the CLI in the bound workspace and confirm trust interactively. Use `/mcp` in a signed-in session to check registration. Use `kiro-cli powers install /absolute/path/to/power` for optional skills. The Power carries two focused skills. The workspace installer supplies the absolute launcher, so the Power can stay portable and load only its instructions.
+In the IDE, open the workspace MCP settings from the Command Palette and enable Kujo on that workspace after reviewing Kiro's trust prompts. Use the Powers panel to import `power/` from a folder. In CLI V3, start the CLI in the bound workspace and confirm trust interactively. Use `/mcp` in a signed-in session to check registration. Use `kiro-cli powers install /absolute/path/to/power` for optional skills. The Power carries five focused skills. The workspace installer supplies the absolute launcher, so the Power can stay portable and load only its instructions.
 
 Workspace settings and native tools are [documented by Kiro](https://kiro.dev/docs/mcp/configuration/). Account and organization policies can restrict MCP tools. See [configuration scopes](https://kiro.dev/docs/cli/chat/configuration/) and [workspace permissions](https://kiro.dev/docs/permissions/).
 
@@ -39,9 +39,9 @@ Use an operator-trusted [Grok Build checkout at the reviewed revision](https://g
 
 Setup may download pinned dependencies. With both servers installed, use the `kujo-review` namespace for upstream `kujo_inspect`, `kujo_execute`, and `kujo_receipts`. The same canonical implementation runs PatchBrief, ChangeBucket, and the optional ShipCheck metadata scan in the bound Git checkout. Check the scan gate separately from the invocation outcome. The upstream checkout and its state have their own upgrade and removal commands.
 
-## Agents, collaboration, and factories
+## Ability profiles, agents and factories
 
-Search `kujo_catalog_discover` with kind `agent`, `workflow`, or `factory`, then use `kujo_catalog_inspect` for source paths and available entry points. Agent Registry permissions, handoff schemas, and Chain of Command relationships must be preserved by an adapter. Native custom-agent installation, team translation, delegated execution, and external collaboration are release gaps. Use each factory's canonical setup and documented mission contract for a separate, authorized run. The five checked-in factory descriptors give canonical package version, setup and source references. Factory submission, approvals and artifact retrieval from Kiro are release gaps.
+Enable an operator-selected Ability profile to add execution through the pinned CMD adapter. Install optional restricted Agent Registry profiles, configured native delegation, and canonical Software Factory or Collaboration connections from the same workspace setup. [Options and approval workflow](ability-profiles.md)
 
 ## Removal and troubleshooting
 

@@ -1,4 +1,6 @@
-# Kujo Kiro 0.1.0 delivery report
+# Kujo Kiro 0.1.0 baseline delivery report
+
+The [expanded integration status](integration-status.md) records the follow-up execution, agent, and factory bindings and their verification.
 
 **Release verdict: blocked.** The standalone `kujo-kiro` repository contains a working local verification candidate. The bridge was exercised with canonical Kujo tools, and Kiro CLI installed and removed its Power. Signed-in native qualification, independent review and broad execution parity remain open. No shared Kujo repository was modified.
 
