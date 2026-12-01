@@ -1,0 +1,56 @@
+[
+  {
+    "chapter": "intro",
+    "start": 0,
+    "duration": 4.0,
+    "voice": ""
+  },
+  {
+    "chapter": "install",
+    "start": 4.0,
+    "duration": 12,
+    "voice": "Install Kujo Kiro from the checkout, point it at your project, and open Kiro from that workspace. The Kiro command line lists the Kujo server."
+  },
+  {
+    "chapter": "spec",
+    "start": 16.0,
+    "duration": 15,
+    "voice": "Here is a Kiro spec with an acceptance criterion for the published price. A design decision and a completed task both link to criterion one point one. Kujo still reports the implementation as unverified."
+  },
+  {
+    "chapter": "verify",
+    "start": 31.0,
+    "duration": 17,
+    "voice": "From Kiro, call Kujo Spec Verify on pricing. Kujo Eval compares the file with the approved digest. Then call Kujo Evidence with the returned receipt ID. The result from Kiro matches the local receipt."
+  },
+  {
+    "chapter": "freshness",
+    "start": 48.0,
+    "duration": 19,
+    "voice": "Now change the artifact. The old receipt stays on disk, but the evidence becomes stale. Rerun the check and it fails. Edit the criterion and the old result stays stale. Restore the approved output and run the check again to get a new passing receipt."
+  },
+  {
+    "chapter": "delegate",
+    "start": 67.0,
+    "duration": 15,
+    "voice": "For a second look, the Kiro commander delegates to the named Kujo code reviewer. Kiro asks for permission to delegate and to read the evidence. The reviewer retrieves the same receipt for criterion one point one."
+  },
+  {
+    "chapter": "workcell",
+    "start": 82.0,
+    "duration": 14,
+    "voice": "Workcell verified twelve manifest files in a Docker container with networking off. A Web Ops fixture verified its package with zero provider calls and stopped at approval."
+  },
+  {
+    "chapter": "release",
+    "start": 96.0,
+    "duration": 10,
+    "voice": "Before a release, ShipCheck reports the gate and its warnings. The spec, verification status, and receipts give you a record you can return to."
+  },
+  {
+    "chapter": "outro",
+    "start": 106.0,
+    "duration": 4.8,
+    "voice": ""
+  }
+]

@@ -1,0 +1,26 @@
+<template><style>
+#root{position:absolute;inset:0;background:#151515;color:#f4f4f0;padding:80px 110px;font-family:Inter,-apple-system,sans-serif;overflow:hidden}
+#root::after{position:absolute;inset:0;pointer-events:none;content:"";opacity:.13;background:repeating-linear-gradient(0deg, transparent 0 5px,#ffffff12 5px 6px)}
+.brand{display:flex;align-items:center;justify-content:space-between;letter-spacing:.08em;font:26px Departure,monospace;text-transform:uppercase;padding-bottom:32px;border-bottom:1px solid #626262;color:#c8c8c3}
+.brand .edition{color:#a0a09a}
+#root h1{margin:36px 0 35px;font-size:82px;letter-spacing:-.055em;font-weight:650;line-height:1}
+.terminal{border:1px solid #767671;border-radius:18px;background:#1e1e1e;overflow:hidden;margin:0 0 22px}
+.term-head{padding:16px 31px;background:#2b2b2a;letter-spacing:.008em;color:#d4d4ce;font:25px Departure,monospace;border-bottom:1px solid #626259}
+.term-output{padding:20px 31px 24px}
+.row{margin:0;white-space:pre;font:31px/1.48 Departure,monospace;color:#cecec8}
+.row.command{color:#f9f9f5}.row.focus{color:#161616;background:#deded7;width:fit-content;padding-right:16px}
+.row.bright{color:#fff}.row.muted{color:#aaa9a4}
+#root .note{position:absolute;bottom:69px;left:110px;max-width:1700px;font:26px Departure,monospace;color:#c3c3bd;margin:0;padding-top:21px;border-top:1px solid #626262;width:1700px}
+</style>
+<section id="root" data-composition-id="delegate" data-width="1920" data-height="1080" data-duration="15">
+<header class="brand"><span>Kujo × Kiro</span><span class="edition">Kiro CLI walkthrough</span></header>
+<h1>Delegate an evidence review</h1>
+<div class="terminal"><div class="term-head">Recorded native Kiro CLI delegation · one-time approvals</div><div class="term-output"><p class="row command">kujo-chain-general-commander</p><p class="row bright">  ↳ kujo-chain-code-reviewer</p><p class="row focus">      kujo_evidence  /  criterion 1.1: PASSED</p><p class="row muted">      1796083971535-feaaf052-bad9-4824-b7be-10d8eb632e96</p></div></div>
+<p class="note">The reviewer read existing evidence. The original check remained the source of the result.</p>
+</section>
+<script>
+const selector = '[data-composition-id="delegate"] .row';
+const tl = gsap.timeline({paused:true});
+tl.fromTo(selector, {opacity:0, y:8}, {opacity:1,y:0,duration:.24,stagger:0.22,ease:'power2.out'}, .35);
+window.__timelines=window.__timelines||{}; window.__timelines['delegate']=tl;
+</script></template>

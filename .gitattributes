@@ -1,0 +1,5 @@
+# Keep promotional media out of integration installation archives.
+demo/walkthrough export-ignore
+
+# Preserve the exact vendored file and its recorded checksum.
+demo/walkthrough/assets/gsap.min.js -diff

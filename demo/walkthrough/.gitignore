@@ -1,0 +1,6 @@
+*.private.log
+__pycache__/
+.hyperframes/
+assets/render-pad.m4a
+evidence/*.log
+evidence/*-contact.jpg

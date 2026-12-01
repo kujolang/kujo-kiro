@@ -1,0 +1,72 @@
+{
+  "versions": {
+    "kiro_cli": "3.8.0",
+    "kujo": "1.10.0"
+  },
+  "mcp_list": "\u2022 kujo-kiro",
+  "fixture": {
+    "requirement": "### Requirement 1: Publish the standard price",
+    "criterion": "1. The published price artifact shall match the approved price bytes.",
+    "task": "- [x] 1. Implement the price artifact",
+    "task_link": "_Requirements: 1.1_",
+    "design": "The price artifact is a plain UTF-8 text file."
+  },
+  "signed_in_kiro": {
+    "events": [
+      {
+        "tool": "@kujo-kiro/kujo_spec_verify",
+        "input": {
+          "spec": "pricing"
+        },
+        "status": "completed"
+      },
+      {
+        "tool": "@kujo-kiro/kujo_evidence",
+        "input": {
+          "id": "1796083971535-feaaf052-bad9-4824-b7be-10d8eb632e96"
+        },
+        "status": "completed"
+      }
+    ],
+    "criteria": {
+      "1.1": "passed"
+    },
+    "receipt_id": "1796083971535-feaaf052-bad9-4824-b7be-10d8eb632e96",
+    "receipt_sha256": "8193ca570fb30cfc99c37d1b094941870f900863c96a179f7f07d8d2f1f970ed",
+    "host_response_matches_local_receipt": true
+  },
+  "delegation": {
+    "kiro_version": "3.8.0",
+    "commander": "kujo-chain-general-commander",
+    "reviewer": "kujo-chain-code-reviewer",
+    "one_time_approvals": [
+      "orchestrate_subagent",
+      "kujo_evidence"
+    ],
+    "delegated_tool_completed": "kujo_evidence",
+    "receipt_id": "1796083971535-feaaf052-bad9-4824-b7be-10d8eb632e96",
+    "criterion": "1.1",
+    "result": "passed",
+    "orchestrated_agents": 1
+  },
+  "workcell": {
+    "workcell_run_id": "wc-b6b8b440ac2a4b70a485471d78cbe820",
+    "network_mode": "none",
+    "verified_manifest_files": 12,
+    "receipt_id": "receipt-48f2f002-54db-42c7-87ec-f1c5f80cdd50"
+  },
+  "webops_fixture": {
+    "mode": "fixture",
+    "status": "approval_required",
+    "provider_calls": 0,
+    "package_verified": true,
+    "verify_receipt_id": "receipt-702f890f-ff32-4ef8-842d-9c1f81a054b0"
+  },
+  "shipcheck": {
+    "failed_errors": 0,
+    "gate_passed": 1,
+    "passed": 11,
+    "total_checks": 16,
+    "warnings": 5
+  }
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "file": "kiro-logo.svg",
+    "source": "Kiro IDE 1.5.49 signed app bundle, welcomeDialog/common/media/kiro.svg; official Kiro product mark",
+    "sha256": "49d45ef7053a86a6b9480d2691b12e87fb3e0e29a4a53d084652d67fb72707c1"
+  },
+  {
+    "file": "kujo-logomark.svg",
+    "source": "https://kujolang.ai/assets/images/kujo-logomark.svg; official Kujo mark",
+    "sha256": "cecb66eae65116fadf29a93ce3adae28956b17cfaf1e8d9e0910c280935ef412"
+  },
+  {
+    "file": "DepartureMono-Regular.woff2",
+    "source": "Kujo Hermes walkthrough assets; Departure Mono, SIL Open Font License in assets/",
+    "sha256": "5b4fed1daa90708aa9c6ee1190abca9dc22164a1c1def0020386e46b61038cfb"
+  },
+  {
+    "file": "gsap.min.js",
+    "source": "Kujo Hermes walkthrough assets; GSAP runtime, license notice in file",
+    "sha256": "c174bfce53a729418d57a8ad8625e7247c793a22fef8e2851e3cfa3de9cd8280"
+  },
+  {
+    "file": "music-original.wav",
+    "source": "Kujo Hermes walkthrough production source, originally kujo-hyperframes/trust-at-speed/audio/music.wav",
+    "sha256": "9c3a2f31fc9180c4e0f162a213d4338f290e91cfa0c5ae85c27a7972e1fccd5d"
+  },
+  {
+    "file": "cmd-sfx-002.mp3",
+    "source": "Kujo Hermes walkthrough assets; reused Kujo Command Code bumper sound",
+    "sha256": "c2efd9d902a59bf9ec5019035d7deadd17762136896b6e3cb6dd99ea50997a30"
+  }
+]
