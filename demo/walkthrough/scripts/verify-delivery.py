@@ -33,6 +33,9 @@ for scene in chapters:
     record = json.loads(take.with_suffix(".json").read_text())
     assert (record["provider"], record["model"], record["voice"]) == ("ElevenLabs", "eleven_v4", "Siren")
     assert record["commercial_tier_verified"]
+    assert "".join(record["alignment"]["characters"]).strip() == scene["voice"]
+    if re.search(r"\bKiro\b", scene["voice"]):
+        assert record["pronunciation"] == {"Kiro": "/ˈkɪɹoʊ/"}
     assert hashlib.sha256(take.with_suffix(".mp3").read_bytes()).hexdigest() == record["audio_sha256"]
 pricing = json.loads(Path("evidence/pricing-demo-run.json").read_text())
 assert [receipt["record"]["requirements"][0]["results"]["1.1"] for receipt in pricing["receipts"]] == ["passed", "failed", "passed"]

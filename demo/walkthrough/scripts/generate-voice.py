@@ -4,12 +4,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import urllib.error
 import urllib.request
 
 MODEL = "eleven_v4"
 VOICE_ID = "eXpIbVcVbLo8ZJQDlDnl"
+KIRO_IPA = "/ˈkɪɹoʊ/"
 CACHE = Path("assets/narration")
 CACHE.mkdir(exist_ok=True)
 key = os.environ.get("ELEVENLABS_API_KEY")
@@ -28,6 +30,21 @@ def request(path, payload=None):
     return urllib.request.urlopen(req, timeout=90)
 
 
+def caption_alignment(alignment):
+    """Restore the displayed spelling while retaining the provider's word timing."""
+    text = "".join(alignment["characters"])
+    starts = alignment["character_start_times_seconds"]
+    ends = alignment["character_end_times_seconds"]
+    for match in reversed(list(re.finditer(re.escape(KIRO_IPA), text))):
+        first, last = match.span()
+        start, end = starts[first], ends[last - 1]
+        boundaries = [start + (end - start) * i / 4 for i in range(5)]
+        alignment["characters"][first:last] = list("Kiro")
+        starts[first:last] = boundaries[:-1]
+        ends[first:last] = boundaries[1:]
+    return alignment
+
+
 def main():
     with request("user/subscription") as response:
         tier = json.load(response)["tier"]
@@ -40,8 +57,9 @@ def main():
         audio_path = CACHE / f"{cue}.mp3"
         receipt = CACHE / f"{cue}.json"
         pending = CACHE / f"{cue}.pending"
+        narration = re.sub(r"\bKiro\b", KIRO_IPA, scene["voice"])
         payload = json.dumps({
-            "text": scene["voice"], "model_id": MODEL,
+            "text": narration, "model_id": MODEL,
             "voice_settings": {"stability": 0.5, "similarity_boost": 0.75},
         }, sort_keys=True).encode()
         signature = hashlib.sha256(payload).hexdigest()
@@ -58,11 +76,15 @@ def main():
         alignment = result.get("alignment") or result["normalized_alignment"]
         if len(audio) < 1000 or not alignment["characters"]:
             raise SystemExit(f"Incomplete narration for {cue}.")
+        alignment = caption_alignment(alignment)
+        if "".join(alignment["characters"]).strip() != scene["voice"]:
+            raise SystemExit(f"Unexpected transcript alignment for {cue}.")
         audio_path.write_bytes(audio)
         receipt.write_text(json.dumps({
             "provider": "ElevenLabs", "model": MODEL, "voice": "Siren", "voice_id": VOICE_ID,
             "commercial_tier_verified": True, "request_sha256": signature,
             "audio_sha256": hashlib.sha256(audio).hexdigest(), "alignment": alignment,
+            **({"pronunciation": {"Kiro": KIRO_IPA}} if narration != scene["voice"] else {}),
         }, separators=(",", ":")) + "\n")
         pending.unlink()
         print(f"{cue}: Eleven v4 take received", flush=True)
