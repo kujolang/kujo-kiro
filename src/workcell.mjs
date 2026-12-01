@@ -1,7 +1,7 @@
 import { lastJson } from './dispatch-ability.mjs';
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { containedFile } from './ability.mjs';
+import { containedFile, workcellSocket } from './ability.mjs';
 import { boundedFile, digest, run } from './runtime.mjs';
 
 const names = {
@@ -34,7 +34,7 @@ function validateIsolatedRun(config) {
   }
 }
 
-export async function workcell(source, runtime, workspace, state, input, context) {
+export async function workcell(source, runtime, workspace, state, input, context, dockerSocket) {
   const service = names[context.definition.id];
   const launcher = join(source, 'bin', 'workcell');
   if (await realpath(launcher) !== launcher) throw new Error('Workcell launcher must be a regular local file.');
@@ -57,9 +57,10 @@ export async function workcell(source, runtime, workspace, state, input, context
     if (service === 'inspect') args.push('--summary');
     if (service === 'run') args.push('--repo', workspace, '--no-pull', '--summary');
     if (service === 'doctor') args.push('--json');
+    const host = dockerSocket ? 'unix://' + await workcellSocket(dockerSocket, workspace) : undefined;
     const { code, stdout } = await run('/bin/bash', args, undefined, { cwd: workspace, signal: context.signal,
       timeout: 220000, group: false, captureExit: true,
-      environment: { ...process.env, KUJO: runtime, KUJO_ISOLATED_IMPORTS: '1' } });
+      environment: { ...process.env, ...(host ? { DOCKER_HOST: host } : {}), KUJO: runtime, KUJO_ISOLATED_IMPORTS: '1' } });
     const structured = lastJson(stdout);
     if (code !== 0) throw Object.assign(new Error('Workcell did not complete the requested operation.'), {
       code: 'workcell_command_failed', details: { exit_code: code, ...(structured ? { structured } : {}) },

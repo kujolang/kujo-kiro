@@ -49,11 +49,21 @@ def main():
         projected = {entry["definition"]["id"] for entry in canonical}
         projected.update({
             "kujo.workcell.definition.validate", "kujo.workcell.definition.inspect",
+            "kujo.mcp.repository.profile", "kujo.mcp.manifest.validate",
+            "kujo.dispatch.runs.list", "kujo.dispatch.run.inspect", "kujo.dispatch.checkpoint.decide",
             "kujo.workcell.definition.run", "kujo.workcell.runtime.doctor",
             "kujo.runtime.version.inspect", "kujo.runtime.source.check", "kujo.runtime.source.run",
             "kujo.hermes.format.execute", "kujo.hermes.lint.execute",
             "kujo.hermes.lsp.complete.execute", "kujo.hermes.lsp.diagnostics.execute",
         })
+        locally_tested = {
+            "kujo.mcp.repository.profile": ["mcp", "ability"],
+            "kujo.mcp.manifest.validate": ["mcp", "ability"],
+            "kujo.dispatch.runs.list": ["dispatch"],
+            "kujo.dispatch.run.inspect": ["dispatch"],
+            "kujo.dispatch.checkpoint.decide": ["dispatch"],
+            "kujo.workcell.definition.run": ["workcell", "local Docker or Podman"],
+        }
         for row in [*index, *parity["abilities"]]:
             if row["kind"] == "ability" and row["id"] in projected:
                 row["kiro"] = {
@@ -63,6 +73,11 @@ def main():
                     "ide": "qualification-pending",
                     "cli": "qualification-pending",
                 }
+                if row["id"] in locally_tested:
+                    row["kiro"]["runtime_dependencies"] = locally_tested[row["id"]]
+                    row["kiro"]["offline_test"] = "tests/integration.test.mjs"
+                if row["id"] == "kujo.workcell.definition.run":
+                    row["kiro"]["qualified_local_run"] = "docs/evidence/native-qualification.json"
                 if row["id"] in operations:
                     row["kiro"]["optional_grok_gateway_tool"] = operations[row["id"]]
             elif row["id"] in operations:

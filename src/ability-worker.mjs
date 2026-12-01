@@ -1,6 +1,7 @@
+import { mcpCoreAbility, mcpCoreEntries } from './mcp-core-ability.mjs';
 import { runtimeAbility, runtimeEntries } from './runtime-ability.mjs';
 import { factoryCommand, factoryEntries } from './factories.mjs';
-import { dispatchAbility } from './dispatch-ability.mjs';
+import { dispatchAbility, dispatchControl, dispatchEntries, dispatchRunState } from './dispatch-ability.mjs';
 import { workcell, workcellEntries } from './workcell.mjs';
 import { realpath, stat } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
@@ -43,6 +44,13 @@ function outputFor(receipt) {
   if (!object(result)) return undefined;
   if (receipt.ability_id === 'kujo.ability.catalog.list') return { abilities: result.abilities.length };
   if (receipt.ability_id === 'kujo.ability.receipts.list') return { receipts: result.receipts.map(receiptSummary) };
+  if (receipt.ability_id === 'kujo.mcp.repository.profile') {
+    return Object.fromEntries(['files_scanned', 'safe_operation_count', 'risky_operation_count', 'sensitive_path_count']
+      .map(key => [key, result[key]]));
+  }
+  if (receipt.ability_id === 'kujo.mcp.manifest.validate') {
+    return Object.fromEntries(['passed', 'error_count', 'checks_passed', 'checks_failed'].map(key => [key, result[key]]));
+  }
   const summary = { exit_code: result.exit_code };
   const payload = result.structured;
   for (const key of ['ok', 'status', 'runtime_version', 'passed', 'failed', 'incomplete', 'verdict', 'total', 'files_changed', 'score', 'gate']) {
@@ -54,6 +62,10 @@ function outputFor(receipt) {
   // Upstream handlers declare local artifact paths separately from command diagnostics.
   const runId = result.run_id || payload?.run_id || payload?.runId;
   if (typeof runId === 'string' && /^[A-Za-z0-9_.-]{1,128}$/.test(runId)) summary.run_id = runId;
+  if (receipt.ability_id === 'kujo.dispatch.runs.list') summary.runs = payload?.runs;
+  if (receipt.ability_id === 'kujo.dispatch.run.inspect' || receipt.ability_id === 'kujo.dispatch.checkpoint.decide') {
+    summary.checkpoint = payload?.checkpoint;
+  }
   if (Array.isArray(result.artifacts)) summary.artifact_count = result.artifacts.length;
   return summary;
 }
@@ -69,11 +81,10 @@ async function openRuntime(request) {
   const catalog = await loadCatalog();
   const selected = 'kujo.profile.' + config.profile;
   const workcellSource = join(config.sourceRoot, 'workcell');
-  const canUseWorkcell = config.profile === 'full' && await realpath(workcellSource).catch(() => null) === workcellSource;
   const matrix = config.profile === 'full' ? JSON.parse(await boundedFile(join(root, 'manifests/abilities.json'), 1048576)) : null;
-  const workcellTools = canUseWorkcell ? workcellEntries(matrix) : [];
+  const workcellTools = matrix ? workcellEntries(matrix) : [];
   const factories = config.profile === 'full' ? factoryEntries() : [];
-  const extras = [...workcellTools, ...factories, ...(matrix ? runtimeEntries(matrix) : [])];
+  const extras = [...workcellTools, ...factories, ...(matrix ? [...runtimeEntries(matrix), ...dispatchEntries(matrix), ...mcpCoreEntries(matrix)] : [])];
   if (extras.length) {
     const profile = catalog.profiles.find(item => item.id === selected);
     profile.ability_ids = [...profile.ability_ids, ...extras.map(item => item.definition.id)];
@@ -88,7 +99,9 @@ async function openRuntime(request) {
     const entry = catalog.sources.find(source => source.id === item.source);
     if (!entry) throw new Error('Ability dependency missing from canonical catalog.');
     const path = join(config.sourceRoot, entry.id);
-    if (await realpath(path).catch(() => null) !== path || !(await stat(path)).isDirectory()) {
+    const secondary = item.adapter === 'mcp_core' ? join(config.sourceRoot, 'ability', 'ability.kujo') : null;
+    if (await realpath(path).catch(() => null) !== path || !(await stat(path)).isDirectory() ||
+        secondary && await realpath(secondary).catch(() => null) !== secondary) {
       unavailable.push({ id: item.definition.id, source: entry.id });
       continue;
     }
@@ -113,9 +126,17 @@ async function openRuntime(request) {
     };
     canonicalHandlers.dispatch = invoke;
     canonicalHandlers.dispatch_run = invoke;
+    canonicalHandlers.dispatch_control = async (input, context) => {
+      const cwd = await paths.safeExistingDirectory(workspace.path, input.path);
+      return dispatchControl(sources.dispatch.path, runtime, cwd, state, input, { ...context, paths });
+    };
   }
-  if (workcellTools.length) {
-    canonicalHandlers.workcell = (input, context) => workcell(workcellSource, runtime, workspace.path, state, input, context);
+  if (sources.workcell) {
+    canonicalHandlers.workcell = (input, context) => workcell(workcellSource, runtime, workspace.path, state, input, context, config.dockerSocket);
+  }
+  if (sources.mcp) {
+    canonicalHandlers.mcp_core = (input, context) => mcpCoreAbility(sources.mcp.path, join(config.sourceRoot, 'ability'),
+      runtime, workspace.path, input, context);
   }
   canonicalHandlers.runtime = (input, context) => runtimeAbility(runtime, workspace.path, input, context);
   canonicalHandlers.factory = (input, context) => {
@@ -136,11 +157,16 @@ async function plan(request, runtime, envelope, item) {
     throw new Error('The selected Ability directory must be a real workspace directory.');
   }
   const evidence = {};
-  for (const name of ['config', 'workflow_file', 'file', 'policy', 'log_file', 'proposal', 'flow', 'showcase', 'prompt_file', 'mission_file']) {
+  for (const name of ['config', 'workflow_file', 'file', 'manifest', 'policy', 'log_file', 'proposal', 'flow', 'showcase', 'prompt_file', 'mission_file']) {
     if (typeof input[name] !== 'string' || !input[name]) continue;
     const target = containedFile(base, input[name]);
     if (await realpath(target) !== target) throw new Error('An Ability input path resolves through a symbolic link.');
     evidence[name] = digest(await boundedFile(target, 4 * 1024 * 1024));
+  }
+  if (id === 'kujo.dispatch.checkpoint.decide') {
+    const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
+    const current = await dispatchRunState(paths, base, input);
+    evidence.dispatch_state = digest(current.bytes);
   }
   const definitionDigest = runtime.canonicalDigest(item.definition);
   const description = {

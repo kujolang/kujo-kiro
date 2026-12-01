@@ -1,0 +1,11 @@
+from packs.mcp_core.runtime import create_mcp_core_ability_registry_for_project, make_mcp_core_invocation, execute_mcp_core_ability, mcp_core_policy
+
+req := parse_json(read_stdin(131072))
+created := create_mcp_core_ability_registry_for_project(req["source"], req["workspace"])
+if created["ok"] {
+    invocation := make_mcp_core_invocation(req["definition"], req["input"], req["invocation"])
+    // Kujo Kiro persists the outer Ability receipt in its private audit log.
+    print(to_json(execute_mcp_core_ability(created["registry"], invocation, {"policy": mcp_core_policy, "audit_required": false})))
+} else {
+    print(to_json(created))
+}

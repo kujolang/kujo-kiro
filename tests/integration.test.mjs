@@ -335,7 +335,7 @@ test('canonical Ability profiles enforce approval and call canonical Dispatch, W
   const invoke = (action, input) => executeAbility(config, action, input);
   const listed = await invoke('list', {});
   assert.equal(listed.profile, 'full');
-  assert.equal(listed.abilities.length + listed.unavailable.length, 56);
+  assert.equal(listed.abilities.length + listed.unavailable.length, 61);
   const call = (id, input, invocation = 'fixture') => ({ request: { id, invocation, input }, surface: 'mcp' });
   for (const [id, input] of [['kujo.dispatch.workflow.validate', { workflow_file: 'workflow.json' }],
     ['kujo.workcell.definition.inspect', { file: 'workcell.json' }]]) {
@@ -344,6 +344,19 @@ test('canonical Ability profiles enforce approval and call canonical Dispatch, W
     assert.equal(outcome.receipt.host, 'kiro');
     assert.equal((await invoke('receipt', { id: outcome.receipt.receipt_id })).receipt.status, 'succeeded');
   }
+  const manifest = join(sources, 'mcp/tests/fixtures/mcp-core-valid-manifest.json');
+  if (await realpath(join(sources, 'ability/ability.kujo')).catch(() => null) &&
+      await realpath(manifest).catch(() => null)) {
+    const profile = await invoke('execute', call('kujo.mcp.repository.profile', {}));
+    assert.equal(profile.ok, true, JSON.stringify(profile));
+    assert.ok(profile.result.files_scanned > 0);
+    await cp(manifest, join(ctx.workspace, 'mcp-manifest.json'));
+    const validated = await invoke('execute', call('kujo.mcp.manifest.validate', { manifest: 'mcp-manifest.json' }));
+    assert.equal(validated.ok, true, JSON.stringify(validated));
+    assert.equal(validated.result.passed, true, JSON.stringify(validated));
+    assert.equal((await invoke('execute', call('kujo.mcp.manifest.validate', { manifest: '../mcp-manifest.json' }))).ok, false);
+  }
+  assert.equal(ctx.install('--workcell-docker-socket', join(ctx.workspace, 'workcell.json')).status, 1);
   const runtime = await invoke('execute', call('kujo.runtime.version.inspect', {}));
   assert.equal(runtime.result.runtime_version, '1.10.0');
   await writeFile(join(ctx.workspace, 'pricing.kujo'), 'print(60)\n');
@@ -387,6 +400,40 @@ test('canonical Ability profiles enforce approval and call canonical Dispatch, W
   assert.equal(paused.ok, true, JSON.stringify(paused));
   assert.equal(paused.result.status, 'paused');
   assert.match(paused.result.run_id, /^run-/);
+  const runId = paused.result.run_id;
+  async function reviewed(call) {
+    const plan = await invoke('plan', call);
+    assert.equal(plan.ok, true, JSON.stringify(plan));
+    const request = { ...call, planDigest: plan.plan.plan_digest };
+    const approval = await invoke('approve', request);
+    assert.equal(approval.ok, true, JSON.stringify(approval));
+    return invoke('execute', { ...request, approvalId: approval.approval_id });
+  }
+  const runs = await reviewed(call('kujo.dispatch.runs.list', {}, 'list-checkpoint'));
+  assert.equal(runs.ok, true, JSON.stringify(runs));
+  assert.ok(runs.result.runs.some(row => row.run_id === runId && row.status === 'paused'));
+  const inspection = await reviewed(call('kujo.dispatch.run.inspect', { run_id: runId }, 'inspect-checkpoint'));
+  assert.equal(inspection.ok, true, JSON.stringify(inspection));
+  const { allowed_actions, ...exact } = inspection.result.checkpoint;
+  assert.ok(allowed_actions.includes('approve'));
+  const invalidDecision = await reviewed(call('kujo.dispatch.checkpoint.decide', {
+    ...exact, expected_revision: exact.expected_revision + 1, decision: 'approve', response: 'Fixture approval',
+  }, 'wrong-checkpoint-revision'));
+  assert.equal(invalidDecision.code, 'dispatch_checkpoint_changed');
+  const statePath = join(ctx.workspace, '.kujo/dispatch', runId, 'state.json');
+  const stateBefore = await readFile(statePath, 'utf8');
+  await writeFile(statePath, stateBefore + '\n');
+  const modifiedState = await reviewed(call('kujo.dispatch.checkpoint.decide', {
+    ...exact, decision: 'approve', response: 'Fixture approval',
+  }, 'modified-checkpoint-state'));
+  assert.equal(modifiedState.code, 'dispatch_checkpoint_provenance');
+  await writeFile(statePath, stateBefore);
+  const resumed = await reviewed(call('kujo.dispatch.checkpoint.decide', {
+    ...exact, decision: 'approve', response: 'Fixture approval',
+  }, 'resume-checkpoint'));
+  assert.equal(resumed.ok, true, JSON.stringify(resumed));
+  assert.equal(resumed.result.status, 'completed');
+
   const workcellRun = call('kujo.workcell.definition.run', { file: 'workcell.json' }, 'isolated-fixture');
   const changed = JSON.parse(await readFile(join(ctx.workspace, 'workcell.json')));
   changed.network.mode = 'default';

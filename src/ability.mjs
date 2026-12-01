@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, realpath } from 'node:fs/promises';
+import { mkdir, realpath, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { boundedFile, digest, failure, object, privateDirectory, root, run } from './runtime.mjs';
@@ -46,7 +46,19 @@ export async function executeAbility(config, action, input, signal) {
   return JSON.parse(output);
 }
 
-export async function prepareAbility(config, { adapter, sources, profile }) {
+export async function workcellSocket(path, workspace) {
+  if (typeof path !== 'string' || !path.startsWith('/') || path.includes('\n')) {
+    throw new Error('Workcell requires an absolute local Docker socket path.');
+  }
+  const physical = outside(await realpath(path), workspace);
+  const info = await stat(physical);
+  if (!info.isSocket() || info.uid !== process.getuid() || /[?#%\r\n]/.test(physical)) {
+    throw new Error('Workcell requires an operator-owned local Docker socket.');
+  }
+  return physical;
+}
+
+export async function prepareAbility(config, { adapter, sources, profile, dockerSocket }) {
   if (!abilityProfiles.includes(profile)) throw new Error('Choose the essentials, review, ship or full Ability profile.');
   const previous = config.ability || {};
   if (!adapter && !previous.adapter) throw new Error('Supply --ability-adapter for the first setup.');
@@ -61,9 +73,11 @@ export async function prepareAbility(config, { adapter, sources, profile }) {
   await mkdir(home, { mode: 0o700, recursive: true });
   await privateDirectory(home);
 
-  const same = previous.adapter === adapterPath && previous.sourceRoot === sourceRoot &&
+  const socket = dockerSocket === 'off' ? undefined
+    : dockerSocket ? await workcellSocket(dockerSocket, config.workspace.path) : previous.dockerSocket;
+  const same = previous.dockerSocket === socket && previous.adapter === adapterPath && previous.sourceRoot === sourceRoot &&
     previous.profile === profile && previous.revision === lock.revision;
-  const next = { adapter: adapterPath, sourceRoot, profile, revision: lock.revision,
+  const next = { ...(socket ? { dockerSocket: socket } : {}), adapter: adapterPath, sourceRoot, profile, revision: lock.revision,
     epoch: same && previous.epoch ? previous.epoch : randomUUID() };
   const result = await executeAbility({ ...config, enabled: true, ability: next }, 'list', {});
   if (!result.ok) throw new Error(result.message || 'Could not load the configured Ability profile.');
