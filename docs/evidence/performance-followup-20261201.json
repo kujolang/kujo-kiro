@@ -1,0 +1,404 @@
+{
+  "baseline": "43523a0f486edefa91a355834364b7cde1bab63e",
+  "candidate": "10d266a8d475b0ea55089622102b850c4f673565",
+  "protocol": "interleaved against one workspace with separate stdio sessions",
+  "runs": [
+    {
+      "environment": {
+        "node": "v22.23.4",
+        "arch": "x64",
+        "os": "25.6.0",
+        "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz"
+      },
+      "workloads": {
+        "single_receipt": {
+          "baseline": [
+            {
+              "ms": 77.1,
+              "outcome": "ok"
+            },
+            {
+              "ms": 81.3,
+              "outcome": "ok"
+            },
+            {
+              "ms": 58.7,
+              "outcome": "ok"
+            },
+            {
+              "ms": 79,
+              "outcome": "ok"
+            },
+            {
+              "ms": 48.9,
+              "outcome": "ok"
+            },
+            {
+              "ms": 43.4,
+              "outcome": "ok"
+            },
+            {
+              "ms": 44.4,
+              "outcome": "ok"
+            }
+          ],
+          "candidate": [
+            {
+              "ms": 78.1,
+              "outcome": "ok"
+            },
+            {
+              "ms": 61.6,
+              "outcome": "ok"
+            },
+            {
+              "ms": 62.2,
+              "outcome": "ok"
+            },
+            {
+              "ms": 48.1,
+              "outcome": "ok"
+            },
+            {
+              "ms": 43,
+              "outcome": "ok"
+            },
+            {
+              "ms": 45,
+              "outcome": "ok"
+            },
+            {
+              "ms": 46,
+              "outcome": "ok"
+            }
+          ]
+        },
+        "history_200_receipts": {
+          "baseline": [
+            {
+              "ms": 102.9,
+              "outcome": "ok"
+            },
+            {
+              "ms": 105.8,
+              "outcome": "ok"
+            },
+            {
+              "ms": 88.6,
+              "outcome": "ok"
+            },
+            {
+              "ms": 92.7,
+              "outcome": "ok"
+            },
+            {
+              "ms": 89.4,
+              "outcome": "ok"
+            },
+            {
+              "ms": 94.6,
+              "outcome": "ok"
+            },
+            {
+              "ms": 100.7,
+              "outcome": "ok"
+            }
+          ],
+          "candidate": [
+            {
+              "ms": 54.5,
+              "outcome": "ok"
+            },
+            {
+              "ms": 57.2,
+              "outcome": "ok"
+            },
+            {
+              "ms": 54.2,
+              "outcome": "ok"
+            },
+            {
+              "ms": 181.5,
+              "outcome": "ok"
+            },
+            {
+              "ms": 63.7,
+              "outcome": "ok"
+            },
+            {
+              "ms": 54.8,
+              "outcome": "ok"
+            },
+            {
+              "ms": 66.5,
+              "outcome": "ok"
+            }
+          ]
+        },
+        "dense_markdown": {
+          "baseline": [
+            {
+              "ms": 240.6,
+              "outcome": "ok"
+            },
+            {
+              "ms": 237.5,
+              "outcome": "ok"
+            },
+            {
+              "ms": 241.5,
+              "outcome": "ok"
+            },
+            {
+              "ms": 238,
+              "outcome": "ok"
+            },
+            {
+              "ms": 237,
+              "outcome": "ok"
+            },
+            {
+              "ms": 274.2,
+              "outcome": "ok"
+            },
+            {
+              "ms": 254.9,
+              "outcome": "ok"
+            }
+          ],
+          "candidate": [
+            {
+              "ms": 195.6,
+              "outcome": "ok"
+            },
+            {
+              "ms": 166.4,
+              "outcome": "ok"
+            },
+            {
+              "ms": 163,
+              "outcome": "ok"
+            },
+            {
+              "ms": 155,
+              "outcome": "ok"
+            },
+            {
+              "ms": 171.3,
+              "outcome": "ok"
+            },
+            {
+              "ms": 198,
+              "outcome": "ok"
+            },
+            {
+              "ms": 193.8,
+              "outcome": "ok"
+            }
+          ]
+        },
+        "verify_4_distinct": {
+          "baseline": [
+            {
+              "ms": 739.3,
+              "outcome": "ok"
+            },
+            {
+              "ms": 873.6,
+              "outcome": "ok"
+            },
+            {
+              "ms": 756,
+              "outcome": "ok"
+            },
+            {
+              "ms": 715.9,
+              "outcome": "ok"
+            },
+            {
+              "ms": 1132,
+              "outcome": "ok"
+            },
+            {
+              "ms": 829.9,
+              "outcome": "ok"
+            },
+            {
+              "ms": 793.4,
+              "outcome": "ok"
+            }
+          ],
+          "candidate": [
+            {
+              "ms": 753.4,
+              "outcome": "ok"
+            },
+            {
+              "ms": 936.7,
+              "outcome": "ok"
+            },
+            {
+              "ms": 804,
+              "outcome": "ok"
+            },
+            {
+              "ms": 814.4,
+              "outcome": "ok"
+            },
+            {
+              "ms": 799.8,
+              "outcome": "ok"
+            },
+            {
+              "ms": 717.9,
+              "outcome": "ok"
+            },
+            {
+              "ms": 756.4,
+              "outcome": "ok"
+            }
+          ]
+        },
+        "verify_12_distinct": {
+          "baseline": [
+            {
+              "ms": 1794.2,
+              "outcome": "ok"
+            },
+            {
+              "ms": 1817,
+              "outcome": "ok"
+            },
+            {
+              "ms": 2074.4,
+              "outcome": "ok"
+            },
+            {
+              "ms": 2069.9,
+              "outcome": "ok"
+            },
+            {
+              "ms": 1952.4,
+              "outcome": "ok"
+            },
+            {
+              "ms": 2473,
+              "outcome": "ok"
+            },
+            {
+              "ms": 1811.7,
+              "outcome": "ok"
+            }
+          ],
+          "candidate": [
+            {
+              "ms": 1255,
+              "outcome": "ok"
+            },
+            {
+              "ms": 1256.5,
+              "outcome": "ok"
+            },
+            {
+              "ms": 1376.4,
+              "outcome": "ok"
+            },
+            {
+              "ms": 1156,
+              "outcome": "ok"
+            },
+            {
+              "ms": 1030,
+              "outcome": "ok"
+            },
+            {
+              "ms": 1342.9,
+              "outcome": "ok"
+            },
+            {
+              "ms": 1244.1,
+              "outcome": "ok"
+            }
+          ]
+        },
+        "verify_36_distinct": {
+          "baseline": [
+            {
+              "ms": 5548.6,
+              "outcome": "ok"
+            },
+            {
+              "ms": 5817.5,
+              "outcome": "ok"
+            },
+            {
+              "ms": 5260,
+              "outcome": "ok"
+            }
+          ],
+          "candidate": [
+            {
+              "ms": 2217,
+              "outcome": "ok"
+            },
+            {
+              "ms": 2080.2,
+              "outcome": "ok"
+            },
+            {
+              "ms": 1905.4,
+              "outcome": "ok"
+            }
+          ]
+        }
+      },
+      "dense_projection_sha256": {
+        "baseline": "93f934f1b3e32be1c11a9d10b49035e1c9c8fd251e8e41130cb1cfd89b73655e",
+        "candidate": "93f934f1b3e32be1c11a9d10b49035e1c9c8fd251e8e41130cb1cfd89b73655e"
+      },
+      "artifact_bytes": 524288
+    },
+    {
+      "environment": {
+        "node": "v22.23.4",
+        "arch": "x64",
+        "os": "25.6.0",
+        "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz"
+      },
+      "artifact_bytes": 8388608,
+      "workloads": {
+        "verify_36_distinct": {
+          "baseline": [
+            {
+              "ms": 11750.9,
+              "outcome": "ok"
+            },
+            {
+              "ms": 17161.8,
+              "outcome": "ok"
+            },
+            {
+              "ms": 15875.5,
+              "outcome": "ok"
+            }
+          ],
+          "candidate": [
+            {
+              "ms": 8851.8,
+              "outcome": "ok"
+            },
+            {
+              "ms": 9865.4,
+              "outcome": "ok"
+            },
+            {
+              "ms": 9908.3,
+              "outcome": "ok"
+            }
+          ]
+        }
+      },
+      "dense_projection_sha256": {}
+    }
+  ]
+}
