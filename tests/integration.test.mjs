@@ -81,6 +81,55 @@ test('canonical Eval proves only a reviewed criterion, and stores an inspectable
   assert.equal(result.states.verified, 1);
 });
 
+test('shared Eval inputs keep distinct criterion outcomes and receipt entries', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price, '2.1': price, '2.2': { ...price, expected: digest('USD 75\n') } });
+  const receipt = ctx.execute('verify');
+  assert.deepEqual(receipt.record.checks.map(check => check.id), ['1.1', '2.1', '2.2']);
+  assert.deepEqual(receipt.record.requirements.map(row => row.results), [
+    { '1.1': 'passed' }, { '2.1': 'passed', '2.2': 'failed' },
+  ]);
+  assert.ok(receipt.record.checks.every(check => check.observed_sha256 === price.expected));
+});
+
+test('the final observation refuses to publish after a spec or artifact changes during verification', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price });
+  const flag = join(ctx.state, 'edit-on-eval.txt');
+  const launcher = join(ctx.state, 'kujo-fixture.mjs');
+  await writeFile(launcher, '#!' + process.execPath + '\n' +
+    'import { spawnSync } from "node:child_process";\n' +
+    'import { readFileSync, appendFileSync } from "node:fs";\n' +
+    'const args = process.argv.slice(2);\n' +
+    'const result = spawnSync(' + JSON.stringify(kujo) + ', args, { stdio: "inherit" });\n' +
+    'if (result.status === 0 && args.some(arg => arg.endsWith("/evaluate.kujo"))) {\n' +
+    '  const file = readFileSync(' + JSON.stringify(flag) + ', "utf8");\n' +
+    '  if (file) appendFileSync(file, "\\nchanged\\n");\n' +
+    '}\nprocess.exitCode = result.status ?? 1;\n', { mode: 0o700 });
+  assert.equal(ctx.install('--kujo', launcher).status, 0);
+  for (const target of [join(ctx.workspace, price.path), join(ctx.workspace, nativeSpec, 'design.md')]) {
+    const original = await readFile(target);
+    await writeFile(flag, target);
+    assert.equal(ctx.execute('verify').code, 'inputs_changed');
+    assert.deepEqual(await readdir(ctx.evidence), []);
+    await writeFile(target, original);
+  }
+  await writeFile(flag, '');
+  assert.equal(ctx.execute('verify').record.requirements[0].results['1.1'], 'passed');
+});
+
+test('indexed spec links preserve input order and collapse duplicate references within a link', async t => {
+  const ctx = await fixture(t);
+  await writeFile(join(ctx.workspace, nativeSpec, 'design.md'),
+    '# First\n_Requirements: 1, 1.1, 1.1_\n\n```md\n# Ignored\n_Requirements: 1_\n```\n\n# Second\n_Requirements: 1.1_\n');
+  await writeFile(join(ctx.workspace, nativeSpec, 'tasks.md'),
+    '- [x] 1. First\n_Requirements: 1.1, 1_\n- [ ] 2. Second\n_Requirements: 1_\n');
+  const row = status(ctx)[0];
+  assert.deepEqual(row.design.map(item => item.line), [1, 9]);
+  assert.deepEqual(row.tasks.map(item => item.id), ['1', '2']);
+  assert.equal(row.status, 'unimplemented');
+});
+
 test('wrong bytes cause failure even when the task checkbox is checked', async t => {
   const ctx = await fixture(t);
   await bind(ctx, { '1.1': price });
@@ -357,6 +406,55 @@ test('MCP registers bounded tools, structured results, profiles and validates ar
   await bind(ctx, { '1.1': price });
   assert.equal((await request('tools/list')).result.tools.length, 7);
   child.stdin.end();
+});
+
+test('catalog pagination preserves totals and cached results follow the installed files', async t => {
+  const ctx = await fixture(t);
+  const checkout = join(ctx.state, 'checkout');
+  await mkdir(checkout);
+  await cp(join(root, 'src'), join(checkout, 'src'), { recursive: true });
+  await cp(join(root, 'manifests'), join(checkout, 'manifests'), { recursive: true });
+  const { service } = await import(pathToFileURL(join(checkout, 'src/workspace.mjs')));
+  const call = service(ctx.binding);
+  const input = { query: '', kind: '', offset: 0 };
+  const first = await call('discover', input);
+  assert.equal(first.entries.length, 20);
+  assert.equal(first.next_offset, 20);
+  const end = await call('discover', { ...input, offset: first.total - 1 });
+  assert.equal(end.entries.length, 1);
+  assert.equal(end.next_offset, null);
+  const empty = await call('discover', { ...input, offset: first.total + 1 });
+  assert.deepEqual(empty.entries, []);
+  assert.equal(empty.total, first.total);
+  const actual = first.entries[0].title;
+  first.entries[0].title = 'caller mutation';
+  assert.equal((await call('discover', input)).entries[0].title, actual);
+  const manifest = join(checkout, 'manifests/catalog.json');
+  const rows = JSON.parse(await readFile(manifest));
+  rows[0].title = 'Updated catalog title';
+  const replacement = join(ctx.state, 'replacement.json');
+  await writeFile(replacement, JSON.stringify(rows));
+  await rename(replacement, manifest);
+  assert.equal((await call('discover', input)).entries[0].title, rows[0].title);
+  const moved = join(ctx.state, 'redirected.json');
+  await rename(manifest, moved);
+  await symlink(moved, manifest);
+  await assert.rejects(call('discover', input));
+});
+
+test('status reads older receipt batches and fails closed on tampering', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price });
+  const latest = ctx.execute('verify').record;
+  const time = Number(latest.id.slice(0, 13));
+  for (let index = 1; index <= 10; index++) {
+    const id = `${time - index}-${latest.id.slice(14)}`;
+    const record = { ...latest, id };
+    await writeFile(join(ctx.evidence, id + '.json'), JSON.stringify({
+      record, sha256: index === 10 ? 'broken' : digest(JSON.stringify(record)),
+    }), { mode: 0o600 });
+  }
+  assert.equal(ctx.execute('status').message, 'Evidence digest mismatch.');
 });
 
 test('inventory accounts for every historical Hermes ID and canonical variants', async () => {

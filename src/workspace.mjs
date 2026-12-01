@@ -1,6 +1,5 @@
-import { executeAbility } from './ability.mjs';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   absoluteFile, bindingBytes, boundedFile, checkEval, checkRuntime, digest, evalRevision, failure,
@@ -39,13 +38,20 @@ async function receiptNames(directory) {
     .sort().reverse().slice(0, receiptLimit + 1);
 }
 
-async function specReceipts(directory, spec, workspace, names) {
+async function specReceipts(directory, spec, workspace, signal, names) {
   const latest = new Map();
-  for (const name of names ?? await receiptNames(directory)) {
-    const { record } = await readReceipt(directory, name.slice(0, -5));
-    if (record.spec !== spec || record.workspace_id !== workspace) continue;
-    for (const requirement of record.requirements) {
-      if (!latest.has(requirement.id)) latest.set(requirement.id, { ...requirement, receipt_id: record.id });
+  const receipts = names ?? await receiptNames(directory);
+  for (let offset = 0; offset < receipts.length; offset += 8) {
+    signal?.throwIfAborted();
+    const batch = await Promise.allSettled(receipts.slice(offset, offset + 8)
+      .map(name => readReceipt(directory, name.slice(0, -5))));
+    for (const entry of batch) {
+      if (entry.status === 'rejected') throw entry.reason;
+      const { record } = entry.value;
+      if (record.spec !== spec || record.workspace_id !== workspace) continue;
+      for (const requirement of record.requirements) {
+        if (!latest.has(requirement.id)) latest.set(requirement.id, { ...requirement, receipt_id: record.id });
+      }
     }
   }
   return latest;
@@ -71,15 +77,32 @@ function classify(row, available) {
   return { ...published, design, criteria, status, receipt_id: available?.receipt_id || null };
 }
 
+const fileKey = info => [info.dev, info.ino, info.size, info.mode, info.mtimeNs, info.ctimeNs].join(':');
+const catalogFiles = ['manifests/catalog.json', 'manifests/abilities.json', 'src/catalog.kujo'];
+async function catalogVersion() {
+  try {
+    const directories = await Promise.all(['manifests', 'src'].map(path => lstat(join(root, path), { bigint: true })));
+    if (!directories.every(info => info.isDirectory())) return null;
+    const files = await Promise.all(catalogFiles.map(path => lstat(join(root, path), { bigint: true })));
+    if (!files.every(info => info.isFile())) return null;
+    return [...directories, ...files].map(fileKey).join('|');
+  } catch {
+    // Let the Kujo worker handle missing or unreadable catalog inputs.
+    return null;
+  }
+}
+
 export function service(bindingPath) {
   let checked;
+  let catalogKey;
+  const catalog = new Map();
   return async (operation, input, signal) => {
     const config = await binding(bindingPath);
     if (config.enabled !== true) return failure('binding_disabled', 'Install or re-enable workspace registration from the terminal.');
     const workspaceId = digest(JSON.stringify(config.workspace));
     const runtime = { cwd: config.workspace.path, signal };
     const executable = await stat(config.runtime, { bigint: true });
-    const key = [config.runtime, executable.dev, executable.ino, executable.size, executable.mtimeNs, executable.ctimeNs].join(':');
+    const key = config.runtime + ':' + fileKey(executable);
     if (checked?.key !== key) {
       const current = { key, result: checkRuntime(config.runtime) };
       checked = current;
@@ -89,6 +112,7 @@ export function service(bindingPath) {
     const directory = join(config.state, 'evidence');
     await privateDirectory(directory);
     if (operation.startsWith('ability-')) {
+      const { executeAbility } = await import('./ability.mjs');
       return executeAbility(config, operation.slice('ability-'.length), input, signal);
     }
     if (operation === 'doctor') {
@@ -97,7 +121,25 @@ export function service(bindingPath) {
         eval: config.eval ? evalRevision : null, verification_specs: Object.keys(config.bindings).length, ability_profile: config.ability?.profile || null };
     }
     if (operation === 'discover' || operation === 'inspect') {
-      return worker(config.runtime, 'catalog.kujo', { operation, input, root }, { signal });
+      const revision = await catalogVersion();
+      const cacheVersion = revision && key + '|' + revision;
+      if (catalogKey !== cacheVersion) {
+        catalog.clear();
+        catalogKey = cacheVersion;
+      }
+      signal?.throwIfAborted();
+      const query = JSON.stringify([operation, input]);
+      const stored = catalog.get(query);
+      if (stored !== undefined) return JSON.parse(stored);
+      const result = await worker(config.runtime, 'catalog.kujo', { operation, input, root }, { signal });
+      if (result.ok && cacheVersion && catalogKey === cacheVersion && revision === await catalogVersion()) {
+        const serialized = JSON.stringify(result);
+        if (Buffer.byteLength(serialized) <= 16384) {
+          if (catalog.size >= 16) catalog.delete(catalog.keys().next().value);
+          catalog.set(query, serialized);
+        }
+      }
+      return result;
     }
     if (operation === 'evidence') {
       const output = await readReceipt(directory, input.id);
@@ -110,7 +152,9 @@ export function service(bindingPath) {
     if (input.requirement !== undefined && (typeof input.requirement !== 'string' || !requirementId.test(input.requirement))) {
       return failure('invalid_requirement', 'Supply a numeric requirement identifier of up to eight digits.');
     }
-    const request = { input, evaluator: [version, runtimeVersion, evalRevision], bindings: Object.hasOwn(config.bindings, input.spec) ? config.bindings[input.spec] : {} };
+    const request = { input, include_draft: operation === 'export-spec' || operation === 'factory-draft',
+      evaluator: [version, runtimeVersion, evalRevision],
+      bindings: Object.hasOwn(config.bindings, input.spec) ? config.bindings[input.spec] : {} };
     const translate = () => worker(config.runtime, 'spec.kujo', request, runtime);
     const spec = await translate();
     if (!spec.ok) return spec;
@@ -123,7 +167,7 @@ export function service(bindingPath) {
     }
     if (operation === 'contract') return { ok: true, spec: spec.spec, eval: spec.eval, unknown_bindings: spec.unknown_bindings, stale_bindings: spec.stale_bindings };
     if (operation === 'status') {
-      const latest = await specReceipts(directory, spec.spec, workspaceId);
+      const latest = await specReceipts(directory, spec.spec, workspaceId, signal);
       return { ok: true, spec: spec.spec, sources: spec.sources, source_fingerprint: spec.source_fingerprint,
         unknown_bindings: spec.unknown_bindings, stale_bindings: spec.stale_bindings,
         requirements: spec.requirements.filter(row => !input.requirement || row.id === input.requirement)
@@ -139,7 +183,7 @@ export function service(bindingPath) {
     }
     try {
       const names = await receiptNames(directory);
-      const latest = await specReceipts(directory, spec.spec, workspaceId, names);
+      const latest = await specReceipts(directory, spec.spec, workspaceId, signal, names);
       const selected = new Map(spec.requirements.filter(row => !input.requirement || row.id === input.requirement)
         .map(row => [row.id, row.fingerprint]));
       const checks = spec.eval.tests.filter(row => {
@@ -152,7 +196,10 @@ export function service(bindingPath) {
       }
       await checkEval(config.eval);
       const results = await worker(config.runtime, 'evaluate.kujo', checks, { ...runtime, moduleRoot: config.eval });
-      const current = await translate();
+      const current = await worker(config.runtime, 'spec.kujo', {
+        input: { spec: spec.spec },
+        recheck: { source_fingerprint: spec.source_fingerprint, paths: Object.keys(spec.observed) },
+      }, runtime);
       if (signal?.aborted) return failure('cancelled', 'Verification was cancelled before evidence publication.');
       if (!current.ok || current.source_fingerprint !== spec.source_fingerprint ||
           JSON.stringify(current.observed) !== JSON.stringify(spec.observed) ||

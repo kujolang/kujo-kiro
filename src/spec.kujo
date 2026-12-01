@@ -12,10 +12,11 @@ func unfenced(source) {
     rows := []
     fence := ""
     for line in split(replace(source, "\r\n", "\n"), "\n") {
-        marker := regex_find_all(trim(line), "^(`{3,}|~{3,})")
-        if len(marker) > 0 {
+        value := trim(line)
+        if starts_with(value, "```") || starts_with(value, "~~~") {
+            marker := regex_find_all(value, "^(`{3,}|~{3,})")
             if fence == "" { fence = marker[0] }
-            else if starts_with(trim(line), fence) && regex_match(trim(line), "^(`+|~+)$") { fence = "" }
+            else if starts_with(value, fence) && regex_match(value, "^(`+|~+)$") { fence = "" }
             rows = push(rows, "")
         } else {
             if fence == "" { rows = push(rows, line) }
@@ -37,37 +38,32 @@ func references(line) {
 }
 
 func related_links(source, tasks) {
-    result := []
+    result := {}
     item := {}
     number := 0
     for line in unfenced(source) {
         number = number + 1
         value := trim(line)
-        if tasks && regex_match(value, "^[-*] \\[([ xX-])\\] [0-9]+(\\.[0-9]+)*[. ]") {
+        if tasks && (starts_with(value, "- [") || starts_with(value, "* [")) && regex_match(value, "^[-*] \\[([ xX-])\\] [0-9]+(\\.[0-9]+)*[. ]") {
             item = {"id": regex_find_all(value, "[0-9]+(\\.[0-9]+)*")[0],
                 "line": number, "checked": regex_match(value, "^[-*] \\[([xX])\\]")}
         }
-        if !tasks && regex_match(value, "^#{1,6} ") {
+        if !tasks && starts_with(value, "#") && regex_match(value, "^#{1,6} ") {
             item = {"line": number, "heading": value}
         }
-        if len(item) > 0 && regex_match(value, "^[_* ]*[Rr]equirements?[_* ]*:") {
-            result = push(result, {"source": item, "references": references(value)})
-        }
-    }
-    return result
-}
-
-func matching(links, requirement) {
-    hits := []
-    for link in links {
-        for id in link["references"] {
-            if id == requirement || starts_with(id, requirement + ".") {
-                hits = push(hits, link["source"])
-                break
+        if len(item) > 0 && contains(value, ":") && regex_match(value, "^[_* ]*[Rr]equirements?[_* ]*:") {
+            seen := {}
+            for reference in references(value) {
+                id := split(reference, ".")[0]
+                if has_key(seen, id) == 0 {
+                    if has_key(result, id) == 0 { result[id] = [] }
+                    result[id] = push(result[id], item)
+                    seen[id] = true
+                }
             }
         }
     }
-    return hits
+    return result
 }
 
 func requirements(source) {
@@ -81,7 +77,7 @@ func requirements(source) {
     for line in unfenced(source) {
         number = number + 1
         value := trim(line)
-        if regex_match(value, "^#{1,6} +Requirement +[0-9]+([ :.-]|$)") {
+        if starts_with(value, "#") && regex_match(value, "^#{1,6} +Requirement +[0-9]+([ :.-]|$)") {
             if len(current) > 0 { rows = push(rows, current) }
             id := regex_find_all(value, "[0-9]+")[0]
             if has_key(ids, id) { return failure("duplicate_requirement", "Duplicate requirement identifier.") }
@@ -90,9 +86,9 @@ func requirements(source) {
             in_criteria = false
         } else if len(current) > 0 {
             current["body"] = push(current["body"], raw[number - 1])
-            if regex_match(value, "^(#{1,6} +|[*_]+)Acceptance Criteria([*_: ]*)$") {
+            if contains(value, "Acceptance Criteria") && regex_match(value, "^(#{1,6} +|[*_]+)Acceptance Criteria([*_: ]*)$") {
                 in_criteria = true
-            } else if regex_match(value, "^#{1,6} +") {
+            } else if starts_with(value, "#") && regex_match(value, "^#{1,6} +") {
                 in_criteria = false
             } else if in_criteria && regex_match(value, "^[0-9]+[.)] +\\S") && !starts_with(line, " ") && !starts_with(line, "\t") {
                 id := current["id"] + "." + regex_find_all(value, "^[0-9]+")[0]
@@ -133,6 +129,18 @@ func bridge(req) {
     source := markdown(requirements_path, false)
     design := markdown(design_path, true)
     tasks := markdown(tasks_path, true)
+    source_fingerprint := sha256(to_json([source, design, tasks]))
+    if has_key(req, "recheck") {
+        recheck := req["recheck"]
+        if source_fingerprint != recheck["source_fingerprint"] {
+            return failure("inputs_changed", "Specification changed during verification.")
+        }
+        observed := {}
+        for path in recheck["paths"] {
+            observed[path] = fingerprint(path)
+        }
+        return {"ok": true, "source_fingerprint": source_fingerprint, "observed": observed}
+    }
     parsed := requirements(source)
     if !parsed["ok"] { return parsed }
     decisions := related_links(design, false)
@@ -143,14 +151,16 @@ func bridge(req) {
     stale_bindings := []
     output := []
     acceptance := []
-    exportable := true
+    exportable := has_key(req, "include_draft") == 0 || req["include_draft"]
     bindings := req["bindings"]
     for row in parsed["rows"] {
         id := row["id"]
         evidence_inputs := []
         if has_key(row, "ambiguous_criteria") || len(row["criteria"]) == 0 { exportable = false }
-        row["design"] = matching(decisions, id)
-        row["tasks"] = matching(work, id)
+        row["design"] = []
+        row["tasks"] = []
+        if has_key(decisions, id) { row["design"] = decisions[id] }
+        if has_key(work, id) { row["tasks"] = work[id] }
         completed := len(row["tasks"]) > 0
         for task in row["tasks"] {
             if !task["checked"] { completed = false }
@@ -161,9 +171,11 @@ func bridge(req) {
         for criterion in row["criteria"] {
             criterion["binding_sha256"] = sha256(to_json([row["heading"], row["body"], criterion["id"]]))
             key := criterion["id"]
-            description := "[" + key + "] " + regex_replace(criterion["text"], "^[0-9]+[.)] +", "")
-            if len(description) > 2000 { exportable = false }
-            acceptance = push(acceptance, description)
+            if exportable {
+                description := "[" + key + "] " + regex_replace(criterion["text"], "^[0-9]+[.)] +", "")
+                if len(description) > 2000 || len(acceptance) >= 100 { exportable = false }
+                else { acceptance = push(acceptance, description) }
+            }
             if has_key(bindings, key) && bindings[key]["binding_sha256"] == criterion["binding_sha256"] {
                 binding := bindings[key]
                 criterion["verification"] = binding["kind"]
@@ -191,13 +203,13 @@ func bridge(req) {
         if has_key(parsed["ids"], key) == 0 || contains(key, ".") == 0 { unknown = push(unknown, key) }
     }
     contract := null
-    if exportable && len(acceptance) <= 100 {
+    if exportable {
         contract = {"name": "Kiro specification: " + slug, "status": "draft",
             "goal": "Satisfy the acceptance criteria in " + requirements_path + ".",
             "likely_files": [requirements_path, design_path, tasks_path], "acceptance_criteria": acceptance}
     }
     return {"ok": true, "spec": slug, "kujo_spec": contract, "sources": [requirements_path, design_path, tasks_path],
-        "source_fingerprint": sha256(to_json([source, design, tasks])),
+        "source_fingerprint": source_fingerprint,
         "requirements": output, "unknown_bindings": unknown, "stale_bindings": stale_bindings, "observed": observed_files,
         "eval": {"name": "kiro-" + slug, "version": "1.0.0", "stop_on_failure": false, "tests": tests}}
 }

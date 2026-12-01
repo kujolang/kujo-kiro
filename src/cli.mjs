@@ -1,7 +1,6 @@
 import { projectAgents } from './agents.mjs';
 import { configureConnectors, serverName } from './connectors.mjs';
 import { createInterface } from 'node:readline/promises';
-import { prepareAbility } from './ability.mjs';
 import { randomUUID } from 'node:crypto';
 import { mkdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -137,6 +136,7 @@ async function configure(mode, values) {
       }
       if (values['ability-profile'] === 'off') delete config.ability;
       else if (values['ability-profile'] || values['ability-adapter'] || values['ability-sources'] || values['workcell-docker-socket'] || values['ability-services'] || values['factory-browser-cache'] || values['loop-workcell-image']) {
+        const { prepareAbility } = await import('./ability.mjs');
         config.ability = await prepareAbility(config, { profile: values['ability-profile'] || config.ability?.profile || 'essentials',
           adapter: values['ability-adapter'], sources: values['ability-sources'], dockerSocket: values['workcell-docker-socket'], services: values['ability-services'], browserCache: values['factory-browser-cache'], loopImage: values['loop-workcell-image'] });
       }

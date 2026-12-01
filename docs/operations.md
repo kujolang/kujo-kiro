@@ -43,6 +43,12 @@ Setup may download pinned dependencies. With both servers installed, use the `ku
 
 Enable an operator-selected Ability profile to add execution through the pinned CMD adapter. Install optional restricted Agent Registry profiles, configured native delegation, and canonical Software Factory or Collaboration connections from the same workspace setup. [Options and approval workflow](ability-profiles.md)
 
+## Discovery and performance
+
+The stdio session keeps up to 16 successful catalog replies, each at most 16 KiB. It discards them when the installed catalog, its worker, or the runtime changes. Ability availability and approvals are checked against current local state. Spec status rereads and checksums the retained receipts in bounded batches.
+
+Run `node scripts/performance.mjs /absolute/checkout /absolute/kujo /absolute/eval /absolute/sources` to repeat the offline workloads using the full profile. The harness makes a disposable workspace and uses no model provider. [Performance audit](audits/repository-performance.md)
+
 ## Removal and troubleshooting
 
 Run `./bin/kujo-kiro uninstall --workspace /absolute/project`, including the custom state option if used. This disables the private binding first. Cleanup then removes owned MCP entries and unedited managed workspace assets while preserving specs and evidence. If the MCP settings conflict with an operator edit, cleanup reports the conflict and leaves the edited settings in place with the binding disabled. Remove the optional Power through Kiro (CLI `kiro-cli powers uninstall kujo-kiro`). Upstream Grok setup remains independently owned.

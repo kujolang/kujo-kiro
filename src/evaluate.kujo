@@ -1,8 +1,13 @@
 from src.checks import check_file_sha256
 
 results := {}
+reviewed := {}
 for check in parse_json(read_stdin(131072)) {
-    result := check_file_sha256(check["params"])
+    key := to_json([check["params"]["path"], check["params"]["expected"]])
+    if has_key(reviewed, key) == 0 {
+        reviewed[key] = check_file_sha256(check["params"])
+    }
+    result := reviewed[key]
     outcome := "blocked"
     digest := ""
     if has_key(result["data"], "details") && has_key(result["data"]["details"], "actual") {

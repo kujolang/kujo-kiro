@@ -113,9 +113,6 @@ async function openRuntime(request) {
   if (JSON.stringify(await identity(workspace.path)) !== JSON.stringify(workspace)) throw new Error('Workspace identity changed.');
   await verifyAdapter(config.adapter);
   const { loadCatalog, profileAbilities } = await loadAdapter(config.adapter, 'lib/catalog.mjs');
-  const { handlers } = await loadAdapter(config.adapter, 'lib/executor.mjs');
-  const { FileAbilityState, LocalAbilityRuntime, digest: canonicalDigest } =
-    await loadAdapter(config.adapter, '.generated/local-runtime.mjs');
   const catalog = await loadCatalog();
   const selected = 'kujo.profile.' + config.profile;
   const workcellSource = join(config.sourceRoot, 'workcell');
@@ -136,6 +133,15 @@ async function openRuntime(request) {
   const unavailable = [];
   const canUseOpenCode = matrix && await openCodeAvailable(join(config.sourceRoot, 'kujo-opencode'));
   const serviceConfig = await readServices(config.serviceFile);
+  const checkedSources = new Map();
+  const checkedFiles = new Map();
+  const exists = async (path, directory, checked) => {
+    if (!checked.has(path)) {
+      const local = await realpath(path).catch(() => null) === path;
+      checked.set(path, local && (!directory || (await stat(path)).isDirectory()));
+    }
+    return checked.get(path);
+  };
   for (const item of profileAbilities(catalog, selected)) {
     if (!item.source) { rows.push(item); continue; }
     const entry = catalog.sources.find(source => source.id === item.source);
@@ -143,8 +149,8 @@ async function openRuntime(request) {
     const path = join(config.sourceRoot, entry.id);
     const secondary = item.adapter === 'mcp_core' ? join(config.sourceRoot, 'ability', 'ability.kujo')
       : item.adapter === 'contained_loop' ? join(workcellSource, 'bin', 'workcell') : null;
-    if (await realpath(path).catch(() => null) !== path || !(await stat(path)).isDirectory() ||
-        (secondary && await realpath(secondary).catch(() => null) !== secondary) ||
+    if (!await exists(path, true, checkedSources) ||
+        (secondary && !await exists(secondary, false, checkedFiles)) ||
         (['opencode_review', 'workspace_tools', 'service'].includes(item.adapter) && !canUseOpenCode) ||
         (item.adapter === 'contained_loop' && !config.loopImage) ||
         (item.service && !Object.hasOwn(serviceConfig.entries, item.service))) {
@@ -154,8 +160,16 @@ async function openRuntime(request) {
     sources[entry.id] = { path, expected_revision: entry.commit };
     rows.push(item);
   }
-  let canonicalHandlers;
   const receiptsPath = join(state, 'receipts.jsonl');
+  const inventory = { rows, unavailable, receiptsPath, serviceChecksum: serviceConfig.checksum };
+  if (['list', 'inspect', 'receipt'].includes(request.action)) return inventory;
+
+  const { FileAbilityState, LocalAbilityRuntime, digest: canonicalDigest } =
+    await loadAdapter(config.adapter, '.generated/local-runtime.mjs');
+  if (request.action === 'plan') return { ...inventory, canonicalDigest };
+
+  const { handlers } = await loadAdapter(config.adapter, 'lib/executor.mjs');
+  let canonicalHandlers;
   const app = new LocalAbilityRuntime({
     abilities: rows.map(item => ({ ...item, handlerId: item.definition.id + '.canonical-cli',
       handler: (input, context) => canonicalHandlers[item.adapter](input, context) })),
@@ -242,7 +256,7 @@ async function openRuntime(request) {
       ...context, paths, state, browserCache: config.browserCache,
     });
   };
-  return { app, rows, unavailable, canonicalDigest, receiptsPath, serviceChecksum: serviceConfig.checksum };
+  return { ...inventory, app, canonicalDigest };
 }
 
 async function plan(request, runtime, envelope, item, signal) {

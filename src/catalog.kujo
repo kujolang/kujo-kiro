@@ -18,24 +18,22 @@ func query(req) {
     }
     text := lower(input["query"])
     offset := input["offset"]
-    matches := []
+    count := 0
+    page := []
     for row in catalog {
         id := row["id"]
         title := row["title"]
         if (input["kind"] == "" || row["kind"] == input["kind"]) &&
             (text == "" || contains(lower(id + " " + title + " " + row["category"]), text)) {
-            matches = push(matches, {"id": id, "title": title, "kind": row["kind"], "kiro": row["kiro"]["status"]})
+            if count >= offset && len(page) < 20 {
+                page = push(page, {"id": id, "title": title, "kind": row["kind"], "kiro": row["kiro"]["status"]})
+            }
+            count = count + 1
         }
     }
-    page := []
-    position := offset
-    while position < len(matches) && position < offset + 20 {
-        page = push(page, matches[position])
-        position = position + 1
-    }
     next := null
-    if position < len(matches) { next = position }
-    return {"ok": true, "entries": page, "total": len(matches), "next_offset": next}
+    if offset + len(page) < count { next = offset + len(page) }
+    return {"ok": true, "entries": page, "total": count, "next_offset": next}
 }
 
 print(to_json(query(parse_json(read_stdin(131072)))))

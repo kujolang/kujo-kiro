@@ -20,12 +20,12 @@ function outside(path, workspace) {
 }
 
 export async function verifyAdapter(adapter) {
-  for (const [name, checksum] of Object.entries(lock.sha256)) {
+  await Promise.all(Object.entries(lock.sha256).map(async ([name, checksum]) => {
     const target = join(adapter, name);
     if (await realpath(target) !== target || digest(await boundedFile(target, 524288)) !== checksum) {
       throw new Error(`Use the trusted Kujo CMD source at ${lock.revision}.`);
     }
-  }
+  }));
 }
 
 export async function loadAdapter(adapter, name) {
