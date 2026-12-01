@@ -107,7 +107,10 @@ export async function foreman(source, runtime, input, context) {
     // Canonical Foreman reads only an object view with no project configuration or worktree scripts.
     await writeFile(join(scratch, 'objects', 'info', 'alternates'), objects + '\n', { flag: 'wx', mode: 0o600 });
     const result = await invokeForeman(source, runtime, { repository: scratch, base_ref: base, head_ref: head }, context, ['--allow-process-exec', '--allow-clock']);
-    return { ...result, base_commit: base, head_commit: head };
+    const data = result.artifact?.data;
+    return { ok: result.ok, base_commit: base, head_commit: head, changed_files: data?.file_count,
+      insertions: data?.insertions, deletions: data?.deletions, diff_sha256: data?.diff_sha256,
+      foreman_artifact_id: result.artifact?.artifact_id };
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

@@ -48,6 +48,7 @@ def main():
         ))
         projected = {entry["definition"]["id"] for entry in canonical}
         projected.update({
+            "kujo.workflows.loop.run",
             "kujo.workcell.definition.validate", "kujo.workcell.definition.inspect",
             "kujo.opencode.starter.preview", "kujo.opencode.starter.create", "kujo.opencode.starter.inspect",
             "kujo.opencode.source.inspect", "kujo.opencode.source.format", "kujo.opencode.source.preview",
@@ -62,6 +63,7 @@ def main():
             "kujo.hermes.lsp.complete.execute", "kujo.hermes.lsp.diagnostics.execute",
         })
         locally_tested = {
+            "kujo.workflows.loop.run": ["kujo-workflows", "workcell", "local Docker image"],
             "kujo.opencode.starter.preview": ["kujo-opencode"],
             "kujo.opencode.starter.create": ["kujo-opencode"],
             "kujo.opencode.starter.inspect": ["kujo-opencode"],
@@ -105,6 +107,8 @@ def main():
                     "ide": "qualification-pending",
                     "cli": "qualification-pending",
                 }
+                if row["id"] == "kujo.workflows.loop.run":
+                    row["kiro"]["scope"] = "Network-disabled, committed Git snapshot with separate Workcell evidence."
                 if row["id"] == "kujo.foreman.verification.execute":
                     row["kiro"]["scope"] = "Single-file static Kujo check. Project commands require Workcell."
                 if row["id"] == "kujo.foreman.repair.apply-bounded":

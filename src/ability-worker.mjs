@@ -1,3 +1,4 @@
+import { containedLoop, loopEntries, loopRevision } from './loop-ability.mjs';
 import { executeReviewedSource } from './source-execute.mjs';
 import { readServices, serviceAbility, serviceEntries, serviceResult } from './service-abilities.mjs';
 import { knowledgeJournal, workspaceAbility, workspaceEntries, workspaceResult } from './workspace-abilities.mjs';
@@ -59,7 +60,7 @@ function outputFor(receipt) {
   }
   if (receipt.ability_id === 'kujo.foreman.change.analyze') {
     return { ok: result.ok, base_commit: result.base_commit, head_commit: result.head_commit,
-      changed_files: result.artifact?.data?.file_count };
+      changed_files: result.changed_files };
   }
   if (receipt.ability_id === 'kujo.foreman.verification.plan') {
     return { ok: result.ok, checks: result.checks.map(({ id, name, command, required, capability }) =>
@@ -122,7 +123,7 @@ async function openRuntime(request) {
   const factories = matrix ? factoryEntries() : [];
   const extras = matrix ? [
     ...workcellEntries(matrix), ...factories, ...runtimeEntries(matrix), ...dispatchEntries(matrix),
-    ...mcpCoreEntries(matrix), ...foremanEntries(matrix), ...runledgerEntries(matrix), ...openCodeEntries(matrix), ...workspaceEntries(matrix), ...serviceEntries(matrix),
+    ...mcpCoreEntries(matrix), ...foremanEntries(matrix), ...runledgerEntries(matrix), ...openCodeEntries(matrix), ...workspaceEntries(matrix), ...serviceEntries(matrix), ...loopEntries(matrix),
   ] : [];
   if (extras.length) {
     const profile = catalog.profiles.find(item => item.id === selected);
@@ -140,10 +141,12 @@ async function openRuntime(request) {
     const entry = catalog.sources.find(source => source.id === item.source);
     if (!entry) throw new Error('Ability dependency missing from canonical catalog.');
     const path = join(config.sourceRoot, entry.id);
-    const secondary = item.adapter === 'mcp_core' ? join(config.sourceRoot, 'ability', 'ability.kujo') : null;
+    const secondary = item.adapter === 'mcp_core' ? join(config.sourceRoot, 'ability', 'ability.kujo')
+      : item.adapter === 'contained_loop' ? join(workcellSource, 'bin', 'workcell') : null;
     if (await realpath(path).catch(() => null) !== path || !(await stat(path)).isDirectory() ||
         (secondary && await realpath(secondary).catch(() => null) !== secondary) ||
         (['opencode_review', 'workspace_tools', 'service'].includes(item.adapter) && !canUseOpenCode) ||
+        (item.adapter === 'contained_loop' && !config.loopImage) ||
         (item.service && !Object.hasOwn(serviceConfig.entries, item.service))) {
       unavailable.push({ id: item.definition.id, source: entry.id });
       continue;
@@ -226,6 +229,11 @@ async function openRuntime(request) {
       return serviceAbility(adapter, config.serviceFile, input, context);
     };
   }
+  if (sources['kujo-workflows'] && sources.workcell) {
+    const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
+    canonicalHandlers.contained_loop = (input, context) => containedLoop(
+      sources['kujo-workflows'].path, workcellSource, runtime, workspace.path, state, input, { ...context, paths }, config.dockerSocket, config.loopImage);
+  }
   canonicalHandlers.runtime = (input, context) => runtimeAbility(runtime, workspace.path, input, context);
   canonicalHandlers.factory = async (input, context) => {
     const operation = factories.find(item => item.definition.id === context.definition.id);
@@ -271,6 +279,10 @@ async function plan(request, runtime, envelope, item) {
       (id === 'kujo.foreman.verification.execute' && input.check_id === 'verify-kujo-check')) {
     const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
     evidence.foreman_input = (await foremanTarget(paths, workspace.path, input, id)).checksum;
+  }
+  if (id === 'kujo.workflows.loop.run') {
+    const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
+    evidence.loop_revision = await loopRevision(paths, workspace.path);
   }
   if (item.service) evidence.service_configuration = runtime.serviceChecksum;
   const definitionDigest = runtime.canonicalDigest(item.definition);

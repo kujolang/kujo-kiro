@@ -60,7 +60,8 @@ export async function workcell(source, runtime, workspace, state, input, context
     const host = dockerSocket ? 'unix://' + await workcellSocket(dockerSocket, workspace) : undefined;
     const { code, stdout } = await run('/bin/bash', args, undefined, { cwd: workspace, signal: context.signal,
       timeout: 220000, group: false, captureExit: true,
-      environment: { ...process.env, ...(host ? { DOCKER_HOST: host } : {}), KUJO: runtime, KUJO_ISOLATED_IMPORTS: '1' } });
+      environment: { ...process.env, ...(host ? { DOCKER_HOST: host } : {}),
+        ...(context.workcellTemp ? { TMPDIR: context.workcellTemp } : {}), KUJO: runtime, KUJO_ISOLATED_IMPORTS: '1' } });
     const structured = lastJson(stdout);
     if (code !== 0) throw Object.assign(new Error('Workcell did not complete the requested operation.'), {
       code: 'workcell_command_failed', details: { exit_code: code, ...(structured ? { structured } : {}) },

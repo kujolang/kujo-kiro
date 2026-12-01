@@ -1,3 +1,4 @@
+import { loopImageId } from './loop-ability.mjs';
 import { readServices } from './service-abilities.mjs';
 import { randomUUID } from 'node:crypto';
 import { mkdir, realpath, stat } from 'node:fs/promises';
@@ -59,7 +60,7 @@ export async function workcellSocket(path, workspace) {
   return physical;
 }
 
-export async function prepareAbility(config, { adapter, sources, profile, dockerSocket, services, browserCache }) {
+export async function prepareAbility(config, { adapter, sources, profile, dockerSocket, services, browserCache, loopImage }) {
   if (!abilityProfiles.includes(profile)) throw new Error('Choose the essentials, review, ship or full Ability profile.');
   const previous = config.ability || {};
   if (!adapter && !previous.adapter) throw new Error('Supply --ability-adapter for the first setup.');
@@ -82,9 +83,10 @@ export async function prepareAbility(config, { adapter, sources, profile, docker
   const cache = browserCache === 'off' ? undefined
     : browserCache ? outside(await realpath(browserCache), config.workspace.path) : previous.browserCache;
   if (cache && !(await stat(cache)).isDirectory()) throw new Error('Use an existing Playwright browser cache directory.');
-  const same = previous.browserCache === cache && previous.serviceFile === serviceFile && previous.dockerSocket === socket && previous.adapter === adapterPath && previous.sourceRoot === sourceRoot &&
+  const image = loopImage === 'off' ? undefined : loopImage ? loopImageId(loopImage) : previous.loopImage;
+  const same = previous.loopImage === image && previous.browserCache === cache && previous.serviceFile === serviceFile && previous.dockerSocket === socket && previous.adapter === adapterPath && previous.sourceRoot === sourceRoot &&
     previous.profile === profile && previous.revision === lock.revision;
-  const next = { ...(cache ? { browserCache: cache } : {}), ...(serviceFile ? { serviceFile } : {}), ...(socket ? { dockerSocket: socket } : {}), adapter: adapterPath, sourceRoot, profile, revision: lock.revision,
+  const next = { ...(image ? { loopImage: image } : {}), ...(cache ? { browserCache: cache } : {}), ...(serviceFile ? { serviceFile } : {}), ...(socket ? { dockerSocket: socket } : {}), adapter: adapterPath, sourceRoot, profile, revision: lock.revision,
     epoch: same && previous.epoch ? previous.epoch : randomUUID() };
   const result = await executeAbility({ ...config, enabled: true, ability: next }, 'list', {});
   if (!result.ok) throw new Error(result.message || 'Could not load the configured Ability profile.');

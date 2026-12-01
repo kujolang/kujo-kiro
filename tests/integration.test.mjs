@@ -337,7 +337,7 @@ test('canonical Ability profiles enforce approval and call canonical Dispatch, W
   const invoke = (action, input) => executeAbility(config, action, input);
   const listed = await invoke('list', {});
   assert.equal(listed.profile, 'full');
-  assert.equal(listed.abilities.length + listed.unavailable.length, 88);
+  assert.equal(listed.abilities.length + listed.unavailable.length, 89);
   const call = (id, input, invocation = 'fixture') => ({ request: { id, invocation, input }, surface: 'mcp' });
   for (const [id, input] of [['kujo.dispatch.workflow.validate', { workflow_file: 'workflow.json' }],
     ['kujo.workcell.definition.inspect', { file: 'workcell.json' }]]) {
@@ -746,6 +746,9 @@ test('Foreman plans local checks and labels caller-supplied release evidence', a
   assert.equal(changes.result.ok, true, JSON.stringify(changes));
   assert.equal(changes.result.changed_files, 1);
   assert.equal(changes.result.head_commit, head);
+  const changeReceipt = await executeAbility(config, 'receipt', { id: changes.receipt.receipt_id });
+  assert.match(changeReceipt.receipt.result.diff_sha256, /^[a-f0-9]{64}$/);
+  assert.ok(!JSON.stringify(changeReceipt).includes('Synthetic change'));
   async function reviewed(id, input, invocation) {
     const request = { request: { id, input, invocation }, surface: 'mcp' };
     const plan = await executeAbility(config, 'plan', request);
@@ -804,6 +807,36 @@ test('projects and removes a bounded native registry agent and rejects an effect
   assert.equal(ctx.install('--agents', 'chain.code-reviewer', '--agent-registry', fixtureRegistry).status, 1);
   assert.equal(ctx.uninstall().status, 0);
   await assert.rejects(readFile(profile), { code: 'ENOENT' });
+});
+
+test('Loop approval binds the committed revision and exact configuration', async t => {
+  const sources = process.env.KUJO_ABILITY_SOURCES || join(root, '..');
+  const adapter = process.env.KUJO_CMD_ADAPTER || join(sources, 'kujo-cmd');
+  if (!(await realpath(join(sources, 'kujo-workflows/loop-engineering/scripts/run-workflow.sh')).catch(() => null))) {
+    return t.skip('Canonical Loop source is unavailable.');
+  }
+  const ctx = await fixture(t, ['--ability-profile', 'full', '--ability-adapter', adapter, '--ability-sources', sources,
+    '--loop-workcell-image', 'sha256:' + 'a'.repeat(64)]);
+  const { binding: loadBinding } = await import('../src/workspace.mjs');
+  const { executeAbility } = await import('../src/ability.mjs');
+  const config = await loadBinding(ctx.binding);
+  const invoke = (action, input) => executeAbility(config, action, input);
+  const call = (id, input, invocation) => ({ request: { id, input, invocation }, surface: 'mcp' });
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', ctx.workspace, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git('init', '-q');
+  git('add', 'output');
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'Fixture');
+  await writeFile(join(ctx.workspace, 'loop.yml'), 'objective: A safe fixture\n');
+  const loopRequest = call('kujo.workflows.loop.run', { config: 'loop.yml' }, 'loop-stale-config');
+  const loopPlan = await invoke('plan', loopRequest);
+  assert.match(loopPlan.plan.input_files_sha256.loop_revision, /^[a-f0-9]{40}$/);
+  const reviewed = { ...loopRequest, planDigest: loopPlan.plan.plan_digest };
+  const approved = await invoke('approve', reviewed);
+  await writeFile(join(ctx.workspace, 'loop.yml'), 'objective: A changed fixture\n');
+  assert.equal((await invoke('execute', { ...reviewed, approvalId: approved.approval_id })).code, 'ability_plan_changed');
 });
 
 test('WebOps launch denies site directories outside the approved workspace', async t => {
