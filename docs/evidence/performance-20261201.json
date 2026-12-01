@@ -1,0 +1,439 @@
+{
+  "baseline": "123831cbb4c4415690ce63586b4a936cfb2f1741",
+  "implementation": "22ec2e40c4917f464716c55138193fae0c4794d3",
+  "command": "node scripts/performance.mjs <checkout> <kujo> <eval> <sources> 7",
+  "pairs": [
+    {
+      "order": [
+        "before",
+        "after"
+      ],
+      "before": {
+        "environment": {
+          "architecture": "x64",
+          "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+          "os": "25.6.0",
+          "node": "v22.23.4"
+        },
+        "samples": 7,
+        "workloads": {
+          "catalog_repeated": {
+            "median_ms": 62,
+            "times_ms": [
+              57,
+              59.8,
+              63.8,
+              61.1,
+              62.7,
+              76.2,
+              62
+            ]
+          },
+          "catalog_distinct": {
+            "median_ms": 59.4,
+            "times_ms": [
+              59.4,
+              57.5,
+              56.8,
+              59.7,
+              59.1,
+              63.5,
+              68.4
+            ]
+          },
+          "status_1_receipt": {
+            "median_ms": 49.3,
+            "times_ms": [
+              46.9,
+              44.7,
+              55,
+              51.2,
+              48.8,
+              53,
+              49.3
+            ]
+          },
+          "status_200_receipts": {
+            "median_ms": 161.5,
+            "times_ms": [
+              167,
+              171.9,
+              162.4,
+              151.6,
+              157.9,
+              156.5,
+              161.5
+            ]
+          },
+          "status_36_requirements": {
+            "median_ms": 315.2,
+            "times_ms": [
+              294.8,
+              315.2,
+              348.6,
+              308.8,
+              295.9,
+              336.5,
+              367.6
+            ]
+          },
+          "verify_6_shared_8_mib": {
+            "median_ms": 1423.5,
+            "times_ms": [
+              1582.2,
+              1462.2,
+              1423.5,
+              1415.6,
+              1383.6,
+              1396.1,
+              1615.9
+            ]
+          },
+          "verify_72_shared_8_mib": {
+            "elapsed_ms": 8375.1,
+            "outcome": "timeout"
+          },
+          "ability_list_full": {
+            "median_ms": 426.6,
+            "times_ms": [
+              395.7,
+              411.4,
+              419,
+              574.1,
+              602.4,
+              426.6,
+              426.9
+            ]
+          }
+        },
+        "tool_schema_bytes": 5053
+      },
+      "after": {
+        "environment": {
+          "architecture": "x64",
+          "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+          "os": "25.6.0",
+          "node": "v22.23.4"
+        },
+        "samples": 7,
+        "workloads": {
+          "catalog_repeated": {
+            "median_ms": 5.5,
+            "times_ms": [
+              5.7,
+              5.5,
+              5.7,
+              4.7,
+              4.8,
+              6.1,
+              4.2
+            ]
+          },
+          "catalog_distinct": {
+            "median_ms": 81.1,
+            "times_ms": [
+              86.7,
+              79.8,
+              80.3,
+              78.3,
+              82.4,
+              81.1,
+              81.8
+            ]
+          },
+          "status_1_receipt": {
+            "median_ms": 78.1,
+            "times_ms": [
+              67.5,
+              78.6,
+              105.3,
+              96.6,
+              78.1,
+              76.1,
+              73.2
+            ]
+          },
+          "status_200_receipts": {
+            "median_ms": 117.9,
+            "times_ms": [
+              105.2,
+              117.9,
+              117.8,
+              114.1,
+              183.1,
+              220.3,
+              317.3
+            ]
+          },
+          "status_36_requirements": {
+            "median_ms": 321,
+            "times_ms": [
+              299.7,
+              321,
+              304.4,
+              337.5,
+              334.4,
+              345.7,
+              316.5
+            ]
+          },
+          "verify_6_shared_8_mib": {
+            "median_ms": 783.9,
+            "times_ms": [
+              750.5,
+              752.6,
+              907,
+              812,
+              783.9,
+              800,
+              748.9
+            ]
+          },
+          "verify_72_shared_8_mib": {
+            "elapsed_ms": 847.4,
+            "outcome": "verified"
+          },
+          "ability_list_full": {
+            "median_ms": 427.2,
+            "times_ms": [
+              625.5,
+              457.7,
+              1012.4,
+              421.4,
+              427.2,
+              345.9,
+              379.9
+            ]
+          }
+        },
+        "tool_schema_bytes": 5053
+      }
+    },
+    {
+      "order": [
+        "after",
+        "before"
+      ],
+      "before": {
+        "environment": {
+          "architecture": "x64",
+          "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+          "os": "25.6.0",
+          "node": "v22.23.4"
+        },
+        "samples": 7,
+        "workloads": {
+          "catalog_repeated": {
+            "median_ms": 86.3,
+            "times_ms": [
+              86.3,
+              93.5,
+              85.2,
+              83.5,
+              82.8,
+              89,
+              115.3
+            ]
+          },
+          "catalog_distinct": {
+            "median_ms": 92,
+            "times_ms": [
+              99.6,
+              95.3,
+              92,
+              107.2,
+              85.5,
+              84.5,
+              90.2
+            ]
+          },
+          "status_1_receipt": {
+            "median_ms": 72.8,
+            "times_ms": [
+              75.4,
+              71.7,
+              71.1,
+              72.8,
+              73.6,
+              80.8,
+              69.2
+            ]
+          },
+          "status_200_receipts": {
+            "median_ms": 244.8,
+            "times_ms": [
+              244.8,
+              261.7,
+              238.6,
+              243.2,
+              247,
+              232.7,
+              342
+            ]
+          },
+          "status_36_requirements": {
+            "median_ms": 472,
+            "times_ms": [
+              464.5,
+              479.9,
+              471,
+              448.7,
+              492.8,
+              472,
+              501.2
+            ]
+          },
+          "verify_6_shared_8_mib": {
+            "median_ms": 2388.6,
+            "times_ms": [
+              1988.3,
+              2117,
+              2666,
+              2056.1,
+              2388.6,
+              2699.3,
+              2549.8
+            ]
+          },
+          "verify_72_shared_8_mib": {
+            "elapsed_ms": 8528.2,
+            "outcome": "timeout"
+          },
+          "ability_list_full": {
+            "median_ms": 527.2,
+            "times_ms": [
+              624.3,
+              491.3,
+              527.2,
+              441.9,
+              616.3,
+              507.9,
+              1086.5
+            ]
+          }
+        },
+        "tool_schema_bytes": 5053
+      },
+      "after": {
+        "environment": {
+          "architecture": "x64",
+          "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+          "os": "25.6.0",
+          "node": "v22.23.4"
+        },
+        "samples": 7,
+        "workloads": {
+          "catalog_repeated": {
+            "median_ms": 5.1,
+            "times_ms": [
+              5.1,
+              5.9,
+              5.7,
+              5,
+              4,
+              5.4,
+              4.4
+            ]
+          },
+          "catalog_distinct": {
+            "median_ms": 79.4,
+            "times_ms": [
+              81,
+              89.2,
+              79.4,
+              75.3,
+              78.1,
+              75.3,
+              86.5
+            ]
+          },
+          "status_1_receipt": {
+            "median_ms": 76.3,
+            "times_ms": [
+              76.3,
+              81.1,
+              77.6,
+              70.2,
+              67.4,
+              72.8,
+              85.6
+            ]
+          },
+          "status_200_receipts": {
+            "median_ms": 144.6,
+            "times_ms": [
+              186.5,
+              144.6,
+              198.8,
+              119,
+              122.7,
+              320.9,
+              119.1
+            ]
+          },
+          "status_36_requirements": {
+            "median_ms": 350.7,
+            "times_ms": [
+              347.8,
+              320.7,
+              314.1,
+              401.6,
+              388.6,
+              350.7,
+              374.9
+            ]
+          },
+          "verify_6_shared_8_mib": {
+            "median_ms": 798.9,
+            "times_ms": [
+              790.4,
+              729.4,
+              757.6,
+              798.9,
+              861.2,
+              872.3,
+              958.3
+            ]
+          },
+          "verify_72_shared_8_mib": {
+            "elapsed_ms": 1080.6,
+            "outcome": "verified"
+          },
+          "ability_list_full": {
+            "median_ms": 582.4,
+            "times_ms": [
+              853.8,
+              349.3,
+              408.6,
+              520.3,
+              582.4,
+              639.4,
+              620.6
+            ]
+          }
+        },
+        "tool_schema_bytes": 5053
+      }
+    }
+  ],
+  "cold_cli_help_ms": {
+    "baseline_ms": [
+      513,
+      246.9,
+      259.8,
+      242.9,
+      237.1,
+      250.3,
+      228.1
+    ],
+    "hardened_ms": [
+      308,
+      228.5,
+      247.1,
+      241.1,
+      272.3,
+      252.1,
+      228.6
+    ]
+  }
+}
