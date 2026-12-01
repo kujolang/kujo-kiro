@@ -58,5 +58,19 @@
     "fixture_result": "passed",
     "test": "tests/mission-workflows.test.mjs",
     "surface": "canonical factory controller without live provider"
+  },
+  "loop_engineering": {
+    "runner_revision": "981edc295dffa657d1f483c534e516e48fe9a872",
+    "source_revision": "c8f47fccd5b61c40973fa595169ec7119394326d",
+    "engine": "Docker on Colima",
+    "network_mode": "none",
+    "image_id": "sha256:4305c871600b637e20fbf698173ae216b9eccd0dfea762febd435017a1308aa9",
+    "workcell_run_id": "wc-b6b8b440ac2a4b70a485471d78cbe820",
+    "receipt_id": "receipt-48f2f002-54db-42c7-87ec-f1c5f80cdd50",
+    "verified_manifest_files": 12,
+    "exported_artifact_files": 3,
+    "failed_gate_receipt_id": "receipt-bfa2462e-a5f8-4583-b982-df31b33b8572",
+    "failed_gate_result": "failed",
+    "duration_ms": 6810
   }
 }

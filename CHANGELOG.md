@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add offline knowledge, MCP scaffolds, restricted source execution, Agents SDK smoke, Foreman checks and candidate repair, and opt-in Gateway, Leash and Watchdog connections.
+- Add contained Loop Engineering, offline knowledge, MCP scaffolds, restricted source execution, Agents SDK smoke, Foreman checks and candidate repair, and opt-in Gateway, Leash and Watchdog connections.
 - Record native CLI delegation and a browser-backed WebOps fixture run with verified delivery artifacts.
 
 - Add Foreman verification planning and caller-supplied release judgment, approval-bound RunLedger correlation, and pinned OpenCode source review and starters.
