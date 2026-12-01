@@ -1,10 +1,10 @@
 import { executeAbility } from './ability.mjs';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
-  absoluteFile, boundedFile, checkEval, checkRuntime, digest, evalRevision, failure,
-  hex, identity, object, privateDirectory, root, runtimeVersion, slug, validatePolicy, version, worker,
+  absoluteFile, bindingBytes, boundedFile, checkEval, checkRuntime, digest, evalRevision, failure,
+  identity, object, privateDirectory, requirementId, root, runtimeVersion, slug, validatePolicy, version, worker,
 } from './runtime.mjs';
 
 const receiptPattern = /^\d{13}-[a-f0-9-]{36}$/;
@@ -12,13 +12,14 @@ const receiptLimit = 256;
 
 export async function binding(file) {
   absoluteFile(file);
-  const config = JSON.parse(await boundedFile(file, 65536, true));
+  const config = JSON.parse(await boundedFile(file, bindingBytes, true));
   if (!object(config) || config.schema !== 'kujo.kiro.binding/v1') throw new Error('Invalid workspace binding.');
   absoluteFile(config.runtime);
   absoluteFile(config.state);
   await privateDirectory(config.state);
   const actual = await identity(absoluteFile(config.workspace?.path));
-  if (JSON.stringify(actual) !== JSON.stringify(config.workspace)) throw new Error('Workspace identity changed. Rebind from the terminal.');
+  if (actual.path !== config.workspace.path || actual.device !== config.workspace.device || actual.inode !== config.workspace.inode) throw new Error('Workspace identity changed. Rebind from the terminal.');
+  config.workspace = actual;
   if (config.eval) absoluteFile(config.eval);
   config.bindings = validatePolicy(config.bindings);
   return config;
@@ -38,9 +39,9 @@ async function receiptNames(directory) {
     .sort().reverse().slice(0, receiptLimit + 1);
 }
 
-async function specReceipts(directory, spec, workspace) {
+async function specReceipts(directory, spec, workspace, names) {
   const latest = new Map();
-  for (const name of await receiptNames(directory)) {
+  for (const name of names ?? await receiptNames(directory)) {
     const { record } = await readReceipt(directory, name.slice(0, -5));
     if (record.spec !== spec || record.workspace_id !== workspace) continue;
     for (const requirement of record.requirements) {
@@ -77,7 +78,14 @@ export function service(bindingPath) {
     if (config.enabled !== true) return failure('binding_disabled', 'Install or re-enable workspace registration from the terminal.');
     const workspaceId = digest(JSON.stringify(config.workspace));
     const runtime = { cwd: config.workspace.path, signal };
-    await (checked ??= checkRuntime(config.runtime).catch(error => { checked = undefined; throw error; }));
+    const executable = await stat(config.runtime, { bigint: true });
+    const key = [config.runtime, executable.dev, executable.ino, executable.size, executable.mtimeNs, executable.ctimeNs].join(':');
+    if (checked?.key !== key) {
+      const current = { key, result: checkRuntime(config.runtime) };
+      checked = current;
+      current.result.catch(() => { if (checked === current) checked = undefined; });
+    }
+    await checked.result;
     const directory = join(config.state, 'evidence');
     await privateDirectory(directory);
     if (operation.startsWith('ability-')) {
@@ -99,6 +107,9 @@ export function service(bindingPath) {
       return output;
     }
     if (typeof input.spec !== 'string' || !slug.test(input.spec)) return failure('invalid_spec', 'Supply a spec folder name.');
+    if (input.requirement !== undefined && (typeof input.requirement !== 'string' || !requirementId.test(input.requirement))) {
+      return failure('invalid_requirement', 'Supply a numeric requirement identifier of up to eight digits.');
+    }
     const request = { input, evaluator: [version, runtimeVersion, evalRevision], bindings: Object.hasOwn(config.bindings, input.spec) ? config.bindings[input.spec] : {} };
     const translate = () => worker(config.runtime, 'spec.kujo', request, runtime);
     const spec = await translate();
@@ -111,8 +122,8 @@ export function service(bindingPath) {
       return spec.kujo_spec || failure('manual_translation_required', 'Spec export requires unambiguous numbered criteria for each requirement.');
     }
     if (operation === 'contract') return { ok: true, spec: spec.spec, eval: spec.eval, unknown_bindings: spec.unknown_bindings, stale_bindings: spec.stale_bindings };
-    const latest = await specReceipts(directory, spec.spec, workspaceId);
     if (operation === 'status') {
+      const latest = await specReceipts(directory, spec.spec, workspaceId);
       return { ok: true, spec: spec.spec, sources: spec.sources, source_fingerprint: spec.source_fingerprint,
         unknown_bindings: spec.unknown_bindings, stale_bindings: spec.stale_bindings,
         requirements: spec.requirements.filter(row => !input.requirement || row.id === input.requirement)
@@ -120,11 +131,6 @@ export function service(bindingPath) {
     }
     if (operation !== 'verify') throw new Error('Unsupported operation.');
     if (!config.eval) return failure('eval_missing', 'Configure the pinned canonical Eval sources in operator setup.');
-    const selected = new Set(spec.requirements.filter(row => !input.requirement || row.id === input.requirement).map(row => row.id));
-    const checks = spec.eval.tests.filter(row => selected.has(row.name.split('.')[0]) &&
-      (input.requirement || latest.get(row.name.split('.')[0])?.fingerprint !==
-        spec.requirements.find(item => item.id === row.name.split('.')[0]).fingerprint));
-    if (!checks.length) return failure('no_checks', 'No pending deterministic checks matched. Specify a requirement to rerun it.');
     const lock = join(config.state, 'verify.lock');
     try { await mkdir(lock, { mode: 0o700 }); }
     catch (error) {
@@ -132,7 +138,16 @@ export function service(bindingPath) {
       throw error;
     }
     try {
-      if ((await receiptNames(directory)).length >= receiptLimit) {
+      const names = await receiptNames(directory);
+      const latest = await specReceipts(directory, spec.spec, workspaceId, names);
+      const selected = new Map(spec.requirements.filter(row => !input.requirement || row.id === input.requirement)
+        .map(row => [row.id, row.fingerprint]));
+      const checks = spec.eval.tests.filter(row => {
+        const id = row.name.split('.')[0];
+        return selected.has(id) && (input.requirement || latest.get(id)?.fingerprint !== selected.get(id));
+      });
+      if (!checks.length) return failure('no_checks', 'No pending deterministic checks matched. Specify a requirement to rerun it.');
+      if (names.length >= receiptLimit) {
         return failure('evidence_limit', 'Archive existing receipts outside the active evidence directory before retrying.');
       }
       await checkEval(config.eval);
@@ -143,9 +158,6 @@ export function service(bindingPath) {
           JSON.stringify(current.observed) !== JSON.stringify(spec.observed) ||
           checks.some(check => !results[check.name] || results[check.name].observed !== spec.observed[check.params.path])) {
         return failure('inputs_changed', 'Inputs or observed digests changed during verification. Retry against stable files.');
-      }
-      if (JSON.stringify(await binding(bindingPath)) !== JSON.stringify(config)) {
-        return failure('binding_changed', 'Workspace binding changed during verification. Review updated settings before retrying.');
       }
       const requirements = spec.requirements.flatMap(row => {
         const outcomes = Object.fromEntries(row.criteria.filter(item => Object.hasOwn(results, item.id))
@@ -161,9 +173,18 @@ export function service(bindingPath) {
       const evidence = { record, sha256: digest(JSON.stringify(record)) };
       const staging = join(lock, id + '.json');
       await writeFile(staging, JSON.stringify(evidence) + '\n', { mode: 0o600, flag: 'wx' });
-      if (signal?.aborted) return failure('cancelled', 'Verification was cancelled before evidence publication.');
-      await rename(staging, join(directory, id + '.json'));
-      return evidence;
+      const configureLock = join(config.state, 'configure.lock');
+      const changed = () => failure('binding_changed', 'Workspace binding is being updated or changed during verification. Review updated settings before retrying.');
+      try { await mkdir(configureLock, { mode: 0o700 }); }
+      catch (error) { if (error.code === 'EEXIST') return changed(); throw error; }
+      try {
+        if (JSON.stringify(await binding(bindingPath)) !== JSON.stringify(config)) return changed();
+        if (signal?.aborted) return failure('cancelled', 'Verification was cancelled before evidence publication.');
+        await rename(staging, join(directory, id + '.json'));
+        return evidence;
+      } finally {
+        await rm(configureLock, { recursive: true, force: true });
+      }
     } finally {
       await rm(lock, { recursive: true, force: true });
     }
@@ -171,10 +192,11 @@ export function service(bindingPath) {
 }
 
 export function publicError(error) {
+  if (error.name === 'AbortError') return failure('cancelled', 'The request was cancelled. Inspect local evidence before retrying.');
   if (error.code === 'ENOENT') return failure('setup_or_file_missing', 'A binding, dependency or evidence file is missing. Run doctor.');
   const safe = new Set([
     'Use a private, operator-owned state directory.', 'Invalid workspace binding.',
-    'Workspace identity changed. Rebind from the terminal.', 'Cancelled.', 'Worker timed out.',
+    'Workspace identity changed. Rebind from the terminal.', 'Worker timed out.',
     'Kujo worker failed.', 'Worker output exceeded the size limit.', 'Evidence digest mismatch.',
     `Install Kujo ${runtimeVersion} and supply its absolute binary path.`,
     `Use the canonical Eval source files from ${evalRevision}.`,

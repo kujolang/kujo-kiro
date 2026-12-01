@@ -42,7 +42,7 @@ export async function executeAbility(config, action, input, signal) {
   await privateDirectory(privateHome);
   const request = { action, config: config.ability, runtime: config.runtime, workspace: config.workspace, state, input };
   const output = await run(process.execPath, [worker], request, {
-    cwd: config.workspace.path, signal, timeout: action === 'execute' ? timeout : 15000,
+    cwd: config.workspace.path, signal, abortGrace: action === 'execute' ? 3000 : 0, timeout: action === 'execute' ? timeout : 15000,
     environment: { HOME: privateHome, KUJO_CMD_HOME: state, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0', PATH: dirname(process.execPath) + ':/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin' },
   });
   return JSON.parse(output);

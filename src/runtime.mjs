@@ -11,6 +11,9 @@ export const runtimeVersion = '1.10.0';
 export const evalRevision = 'aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2';
 export const hex = /^[a-f0-9]{64}$/;
 export const slug = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export const bindingBytes = 65536;
+export const settingsBytes = 131072;
+export const requirementId = /^\d{1,8}$/;
 export const idPattern = /^\d{1,8}\.\d{1,8}$/;
 export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 export const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -29,10 +32,15 @@ export async function boundedFile(path, limit, privateFile = false) {
         (info.uid !== process.getuid() || (info.mode & 0o077) !== 0 || info.nlink !== 1))) {
       throw new Error('File is unsafe or too large.');
     }
-    const buffer = Buffer.alloc(limit + 1);
-    const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
-    if (bytesRead > limit || bytesRead !== info.size) throw new Error('File changed or exceeded the byte limit.');
-    return buffer.subarray(0, bytesRead);
+    const buffer = Buffer.alloc(info.size + 1);
+    let used = 0;
+    do {
+      const { bytesRead } = await file.read(buffer, used, buffer.length - used, used);
+      if (!bytesRead) break;
+      used += bytesRead;
+    } while (used < info.size);
+    if (used !== info.size) throw new Error('File changed or exceeded the byte limit.');
+    return buffer.subarray(0, used);
   } finally {
     await file.close();
   }
@@ -53,9 +61,12 @@ export async function privateDirectory(path) {
   }
 }
 
-export function run(command, argv, input, { cwd = root, signal, moduleRoot, timeout = 8000, environment = {}, captureExit = false, group = true } = {}) {
+export function run(command, argv, input, {
+  cwd = root, signal, moduleRoot, timeout = 8000, environment = {}, captureExit = false, group = true, abortGrace = 0,
+} = {}) {
   return new Promise((done, reject) => {
-    if (signal?.aborted) return reject(new Error('Cancelled.'));
+    if (signal?.aborted) return reject(cancelled());
+    const data = input === undefined ? undefined : JSON.stringify(input);
     const child = spawn(command, argv, {
       cwd,
       env: { PATH: '/usr/bin:/bin', LANG: 'C', ...(moduleRoot ? { KUJO_MODULE_PATH: moduleRoot } : {}), ...environment },
@@ -64,33 +75,49 @@ export function run(command, argv, input, { cwd = root, signal, moduleRoot, time
     const chunks = [];
     let size = 0;
     let stopped;
-    function stop(reason) {
-      stopped ??= reason;
+    let escalation;
+    function kill(signal, descendants = group) {
       if (!child.pid) return;
-      if (!group) child.kill('SIGKILL');
+      if (!descendants) child.kill(signal);
       else {
-        try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
+        try { process.kill(-child.pid, signal); } catch { child.kill(signal); }
       }
     }
-    const abort = () => stop('Cancelled.');
+    function stop(reason, grace = 0) {
+      if (stopped) return;
+      stopped = reason;
+      if (!grace) return kill('SIGKILL');
+      kill('SIGTERM', false);
+      escalation = setTimeout(() => kill('SIGKILL'), grace);
+    }
+    const abort = () => stop(cancelled(), abortGrace);
     signal?.addEventListener('abort', abort, { once: true });
-    const timer = setTimeout(() => stop('Worker timed out.'), timeout);
+    const timer = setTimeout(() => stop(new Error('Worker timed out.')), timeout);
     child.stdout.on('data', part => {
+      if (stopped) return;
       size += part.length;
-      if (size > 524288) stop('Worker output exceeded the size limit.');
+      if (size > 524288) stop(new Error('Worker output exceeded the size limit.'));
       else chunks.push(part);
     });
     child.stdin.on('error', () => {});
-    child.on('error', () => { stopped ??= 'Could not start the trusted local runtime.'; });
+    child.on('error', () => { stopped ??= new Error('Could not start the trusted local runtime.'); });
     child.once('close', code => {
       clearTimeout(timer);
+      clearTimeout(escalation);
       signal?.removeEventListener('abort', abort);
+      if (stopped || code === null || !captureExit && code !== 0) {
+        reject(stopped || new Error('Kujo worker failed.'));
+        return;
+      }
       const stdout = Buffer.concat(chunks).toString();
-      if (stopped || !captureExit && code !== 0) reject(new Error(stopped || 'Kujo worker failed.'));
-      else done(captureExit ? { code, stdout } : stdout);
+      done(captureExit ? { code, stdout } : stdout);
     });
-    child.stdin.end(input === undefined ? undefined : JSON.stringify(input));
+    child.stdin.end(data);
   });
+}
+
+function cancelled() {
+  return Object.assign(new Error('Cancelled.'), { name: 'AbortError' });
 }
 
 export async function checkRuntime(runtime) {

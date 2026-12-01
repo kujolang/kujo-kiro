@@ -45,10 +45,10 @@ Enable an operator-selected Ability profile to add execution through the pinned 
 
 ## Removal and troubleshooting
 
-Run `./bin/kujo-kiro uninstall --workspace /absolute/project`, including the custom state option if used. This disables the binding, removes owned MCP entries and unedited managed workspace assets, and preserves specs and evidence. Remove the optional Power through Kiro (CLI `kiro-cli powers uninstall kujo-kiro`). Upstream Grok setup remains independently owned.
+Run `./bin/kujo-kiro uninstall --workspace /absolute/project`, including the custom state option if used. This disables the private binding first. Cleanup then removes owned MCP entries and unedited managed workspace assets while preserving specs and evidence. If the MCP settings conflict with an operator edit, cleanup reports the conflict and leaves the edited settings in place with the binding disabled. Remove the optional Power through Kiro (CLI `kiro-cli powers uninstall kujo-kiro`). Upstream Grok setup remains independently owned.
 
 - For missing tools, verify workspace trust, installed configuration, Node.js and Kujo. Run `bin/kujo-kiro doctor --binding PATH` directly for an offline check.
 - If Eval is missing or modified, use a trusted checkout at the revision above. If a criterion changes, review the source again and update the policy digest.
-- If a verification process is killed, a private `verify.lock` may remain. Confirm the old process ended before removing that lock and retrying.
-- If setup is interrupted, rerun the same install command. If a configuration file conflicts, preserve the user modification and decide which registration should own the affected key.
+- A forced stop can leave `verify.lock` or `configure.lock` in the private binding directory. Confirm the owning verification or setup process ended before removing its lock. An active setup prevents verification from publishing a receipt.
+- If setup is interrupted, rerun the same install command. Setup enables the new binding after workspace updates. Reduce the policy or optional assets if the serialized binding exceeds 64 KiB. Kiro settings must fit within 128 KiB after registration.
 - At the 256-receipt limit, archive older receipt files outside the active evidence directory before verifying again. Active status only searches retained evidence in that directory.

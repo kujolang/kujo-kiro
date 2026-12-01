@@ -28,7 +28,7 @@ function validate(value, rule) {
   }
   if (rule.enum && !rule.enum.includes(value)) return false;
   if (rule.type === 'string') return typeof value === 'string' && value.length >= (rule.minLength || 0) &&
-    value.length <= (rule.maxLength ?? 8192);
+    value.length <= (rule.maxLength ?? 8192) && (!rule.pattern || new RegExp(rule.pattern).test(value));
   if (rule.type === 'integer' || rule.type === 'number') return Number.isFinite(value) &&
     (rule.type !== 'integer' || Number.isSafeInteger(value)) && value >= (rule.minimum ?? -Infinity) &&
     value <= (rule.maximum ?? Infinity);
@@ -245,7 +245,7 @@ async function openRuntime(request) {
   return { app, rows, unavailable, canonicalDigest, receiptsPath, serviceChecksum: serviceConfig.checksum };
 }
 
-async function plan(request, runtime, envelope, item) {
+async function plan(request, runtime, envelope, item, signal) {
   const { workspace, config } = request;
   const { input, invocation, id } = envelope;
   if (!validate(input, item.definition.input_schema) || input.include_result === true) {
@@ -282,7 +282,7 @@ async function plan(request, runtime, envelope, item) {
   }
   if (id === 'kujo.workflows.loop.run') {
     const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
-    evidence.loop_revision = await loopRevision(paths, workspace.path);
+    evidence.loop_revision = await loopRevision(paths, workspace.path, signal);
   }
   if (item.service) evidence.service_configuration = runtime.serviceChecksum;
   const definitionDigest = runtime.canonicalDigest(item.definition);
@@ -295,7 +295,8 @@ async function plan(request, runtime, envelope, item) {
   return { ...description, plan_digest: runtime.canonicalDigest(description) };
 }
 
-async function main(request) {
+async function main(request, signal) {
+  signal.throwIfAborted();
   const runtime = await openRuntime(request);
   const { app, rows, unavailable } = runtime;
   const { action, input, workspace } = request;
@@ -331,7 +332,7 @@ async function main(request) {
   const envelope = abilityInput(input.request);
   const item = rows.find(entry => entry.definition.id === envelope.id);
   if (!item) return failure('ability_not_exposed', 'Use an ID listed in the active profile.');
-  const preview = await plan(request, runtime, envelope, item);
+  const preview = await plan(request, runtime, envelope, item, signal);
   if (action === 'plan') {
     const { input: reviewedInput, ...published } = preview;
     return { ok: true, plan: published };
@@ -349,8 +350,9 @@ async function main(request) {
     return { ok: true, approval_id: approval.approval_id, expires_at_ms: approval.expires_at_ms };
   }
   if (action !== 'execute') throw new Error('Unsupported Ability operation.');
+  signal.throwIfAborted();
   const value = await app.execute({
-    abilityId: call.abilityId, input: call.input,
+    abilityId: call.abilityId, input: call.input, signal,
     controls: { invocationId: call.invocationId, principal, host: 'kiro', surface: input.surface,
       approvalId: input.approvalId, idempotencyKey: envelope.invocation, files: preview.input_files_sha256 },
   });
@@ -358,6 +360,10 @@ async function main(request) {
     ...(value.receipt ? { receipt: receiptSummary(value.receipt), result: outputFor(value.receipt) } : {}) };
 }
 
+const controller = new AbortController();
+const abort = () => controller.abort();
+process.on('SIGTERM', abort);
+process.on('SIGINT', abort);
 try {
   const chunks = [];
   let size = 0;
@@ -366,7 +372,7 @@ try {
     if (size > 65536) throw new Error('Ability request exceeded the safety limit.');
     chunks.push(chunk);
   }
-  console.log(JSON.stringify(await main(JSON.parse(Buffer.concat(chunks)))));
+  console.log(JSON.stringify(await main(JSON.parse(Buffer.concat(chunks)), controller.signal)));
 } catch {
   console.log(JSON.stringify(failure('ability_request_failed', 'Check the adapter pin, profile, source paths and canonical input schema.')));
 }

@@ -8,8 +8,8 @@ import { homedir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-  absoluteFile, boundedFile, checkEval, checkRuntime, digest, identity, object,
-  privateDirectory, root, slug, validatePolicy, version,
+  absoluteFile, bindingBytes, boundedFile, checkEval, checkRuntime, digest, identity, object,
+  privateDirectory, root, settingsBytes, slug, validatePolicy, version,
 } from './runtime.mjs';
 import { binding, publicError, service } from './workspace.mjs';
 
@@ -17,7 +17,7 @@ const entry = name => join(root, 'src', name);
 const json = value => JSON.stringify(value, null, 2) + '\n';
 const runtimeConfig = (command, args) => ({ command, args, disabled: false });
 const absent = error => error.code === 'ENOENT';
-const optional = async (path, limit = 131072, own = false) => {
+const optional = async (path, limit = settingsBytes, own = false) => {
   try { return await boundedFile(path, limit, own); }
   catch (error) { if (!absent(error)) throw error; return null; }
 };
@@ -95,9 +95,14 @@ async function configure(mode, values) {
   await mkdir(lock, { mode: 0o700 });
   try {
     const path = join(state, 'binding.json');
-    const existing = await optional(path, 65536, true);
+    const existing = await optional(path, bindingBytes, true);
     const previous = existing ? await binding(path) : null;
     if (mode === 'uninstall' && !previous) return { ok: true, removed: false };
+    if (mode === 'uninstall' && previous.enabled !== false) {
+      previous.enabled = false;
+      if (previous.ability) previous.ability.epoch = randomUUID();
+      await atomic(path, existing, JSON.stringify(previous));
+    }
     const key = 'kujo-kiro';
     const config = previous || { schema: 'kujo.kiro.binding/v1', state, workspace, bindings: {}, assets: {} };
     const mcp = join(workspace.path, '.kiro', 'settings', 'mcp.json');
@@ -183,7 +188,6 @@ async function configure(mode, values) {
         if (!current || hash !== digest(current)) changes.push([target, current, data]);
         if (!current || config.assets[assetKey]) config.assets[assetKey] = hash;
       }
-      await atomic(path, existing, json(config));
     } else {
       for (const [name, owned] of [[key, config.registration], ['kujo-review', config.review],
         ...Object.entries(config.connectorRegistrations || {}).map(([name, owned]) => [serverName(name), owned])]) {
@@ -199,18 +203,35 @@ async function configure(mode, values) {
         if (current && digest(current) === hash) changes.push([target, current, null]);
       }
     }
-    if (mode === 'uninstall') {
-      config.enabled = false;
-      if (config.ability) config.ability.epoch = randomUUID();
-      await atomic(path, existing, json(config));
-    }
+    const nextBinding = mode === 'install' ? Buffer.from(json(config)) : null;
+    if (nextBinding?.length > bindingBytes) throw new Error('Workspace binding exceeds 64 KiB. Reduce the policy or optional assets.');
     const updated = Buffer.from(json(document));
+    if (updated.length > settingsBytes) throw new Error('Kiro MCP configuration exceeds 128 KiB after the update.');
     if (!before?.equals(updated)) await atomic(mcp, before, updated, before ? (await stat(mcp)).mode & 0o777 : 0o600);
     for (const change of changes) await atomic(...change, 0o644);
+    if (nextBinding && !existing?.equals(nextBinding)) await atomic(path, existing, nextBinding);
     return { ok: true, mode, workspace: workspace.path, binding: path,
       evidence: join(state, 'evidence'), registered: mode === 'install', release: version, agent_projections: agentProjections };
   } finally {
     await rm(lock, { recursive: true, force: true });
+  }
+}
+
+async function interruptible(operation) {
+  const controller = new AbortController();
+  const stop = code => {
+    process.exitCode = code;
+    controller.abort();
+  };
+  const interrupt = () => stop(130);
+  const terminate = () => stop(143);
+  process.once('SIGINT', interrupt);
+  process.once('SIGTERM', terminate);
+  try {
+    return await operation(controller.signal);
+  } finally {
+    process.removeListener('SIGINT', interrupt);
+    process.removeListener('SIGTERM', terminate);
   }
 }
 
@@ -252,23 +273,26 @@ async function main() {
         }
       } finally { terminal.close(); }
     }
-    const result = await call(command, input);
+    const result = await interruptible(signal => call(command, input, signal));
     console.log(json(result).trimEnd());
-    if (result.ok === false) process.exitCode = 1;
+    if (result.ok === false) process.exitCode ||= 1;
     return;
   }
   if (!['doctor', 'status', 'contract', 'export-spec', 'factory-draft', 'verify', 'evidence', 'hook-check'].includes(command)) throw new Error('Unknown command.');
   const operation = command === 'hook-check' ? 'status' : command;
   let result;
-  try { result = await service(values.binding)(operation, { spec: values.spec, requirement: values.requirement, id: values.id, pack: values.pack ? absoluteFile(values.pack) : '' }); }
-  catch (error) { result = publicError(error); }
+  try {
+    const input = { spec: values.spec, requirement: values.requirement, id: values.id,
+      pack: values.pack ? absoluteFile(values.pack) : '' };
+    result = await interruptible(signal => service(values.binding)(operation, input, signal));
+  } catch (error) { result = publicError(error); }
   if (command === 'hook-check' && result.ok) {
     const counts = {};
     for (const row of result.requirements) counts[row.status] = (counts[row.status] || 0) + 1;
     result = { spec: result.spec, source: 'kiro_hook_observation', states: counts };
   }
   console.log(json(result).trimEnd());
-  if (result.ok === false) process.exitCode = 1;
+  if (result.ok === false) process.exitCode ||= 1;
 }
 
-main().catch(error => { console.error(error instanceof SyntaxError ? 'Invalid JSON configuration.' : error.message); process.exitCode = 1; });
+main().catch(error => { console.error(error instanceof SyntaxError ? 'Invalid JSON configuration.' : error.message); process.exitCode ||= 1; });

@@ -34,7 +34,7 @@ export async function runtimeAbility(runtime, workspace, input, context) {
     }
     args.push(file);
   }
-  const result = await run(runtime, args, undefined, { cwd: workspace, timeout: 10000,
+  const result = await run(runtime, args, undefined, { cwd: workspace, signal: context.signal, timeout: 10000,
     group: false, captureExit: true, environment: process.env });
   if (id === 'kujo.runtime.version.inspect') {
     if (result.code !== 0 || result.stdout.trim() !== `kujo ${runtimeVersion}`) throw new Error('Unexpected Kujo runtime version.');

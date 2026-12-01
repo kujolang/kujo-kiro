@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { watch } from 'node:fs';
 import { createServer } from 'node:http';
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { test } from 'node:test';
-import { digest, root, run, validatePolicy } from '../src/runtime.mjs';
+import { bindingBytes, boundedFile, digest, root, run, settingsBytes, validatePolicy } from '../src/runtime.mjs';
 
 const kujo = process.env.KUJO_BIN || spawnSync('/bin/sh', ['-c', 'command -v kujo'], { encoding: 'utf8' }).stdout.trim();
 const canonicalEval = await realpath(process.env.KUJO_EVAL || join(root, '..', 'eval'));
@@ -167,6 +168,40 @@ test('installer is idempotent, preserves unrelated MCP, and refuses edited regis
   await writeFile(path, JSON.stringify(installed));
   assert.equal(ctx.install().status, 1);
   assert.equal(ctx.uninstall().status, 1);
+  assert.deepEqual(JSON.parse(await readFile(path)), installed);
+  assert.equal(ctx.execute('status').code, 'binding_disabled');
+});
+
+test('oversized formatted bindings and MCP settings leave existing registrations usable', async t => {
+  const ctx = await fixture(t);
+  const configPath = join(ctx.workspace, '.kiro/settings/mcp.json');
+  const bindingBefore = await readFile(ctx.binding);
+  const document = JSON.parse(await readFile(configPath));
+  const policyPath = join(ctx.state, 'large-policy.json');
+  const policy = Object.fromEntries(Array.from({ length: 128 }, (_, index) => [
+    'spec-' + String(index).padStart(3, '0') + 's'.repeat(52),
+    { '1.1': { ...price, path: 'output/' + 'p'.repeat(190), binding_sha256: 'b'.repeat(64) } },
+  ]));
+  const rawPolicy = JSON.stringify(policy);
+  assert.ok(Buffer.byteLength(rawPolicy) < bindingBytes);
+  await writeFile(policyPath, rawPolicy, { mode: 0o600 });
+  const rejected = ctx.install('--policy', policyPath);
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /Workspace binding exceeds 64 KiB/);
+  assert.deepEqual(await readFile(ctx.binding), bindingBefore);
+  document.mcpServers.user = { command: 'user', args: ['x'.repeat(settingsBytes - 500)] };
+  const mcpBefore = Buffer.from(JSON.stringify(document));
+  assert.ok(mcpBefore.length < settingsBytes);
+  await writeFile(configPath, mcpBefore);
+  const connector = join(ctx.state, 'software-factory');
+  await mkdir(join(connector, 'bin'), { recursive: true });
+  await writeFile(join(connector, 'bin/software-factory.mjs'), '');
+  const update = ctx.install('--software-factory', connector);
+  assert.equal(update.status, 1);
+  assert.match(update.stderr, /MCP configuration exceeds 128 KiB/);
+  assert.deepEqual(await readFile(configPath), mcpBefore);
+  assert.deepEqual(await readFile(ctx.binding), bindingBefore);
+  assert.equal(ctx.execute('doctor').ok, true);
 });
 
 test('uninstallation revokes the live binding and preserves evidence plus modified steering', async t => {
@@ -205,13 +240,67 @@ test('active verification lock makes a colliding run return busy', async t => {
   assert.equal(ctx.execute('verify').record.requirements[0].results['1.1'], 'passed');
 });
 
+test('configuration lock serializes final verification publication', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price });
+  const lock = join(ctx.evidence, '..', 'configure.lock');
+  await mkdir(lock);
+  assert.equal(ctx.execute('verify').code, 'binding_changed');
+  assert.deepEqual(await readdir(ctx.evidence), []);
+  await rm(lock, { recursive: true });
+  assert.equal(ctx.execute('verify').record.requirements[0].results['1.1'], 'passed');
+});
+
+test('hot service checks a runtime again after its binary changes', async t => {
+  const ctx = await fixture(t);
+  const path = join(ctx.state, 'kujo-wrapper');
+  await writeFile(path, '#!/bin/sh\nprintf "%s\\n" "kujo 1.10.0"\n', { mode: 0o700 });
+  assert.equal(ctx.install('--kujo', path).status, 0);
+  const { service } = await import('../src/workspace.mjs');
+  const call = service(ctx.binding);
+  assert.equal((await call('doctor', {})).ok, true);
+  const replacement = join(ctx.state, 'replacement');
+  await writeFile(replacement, '#!/bin/sh\nprintf "%s\\n" "kujo 0.0.0"\n', { mode: 0o700 });
+  await rename(replacement, path);
+  await assert.rejects(call('doctor', {}), /Install Kujo 1.10.0/);
+});
+
+test('bounded file reads do not retain the configured limit for small files', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'kujo-kiro-read-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'small.txt');
+  await writeFile(path, 'abc', { mode: 0o600 });
+  const read = await boundedFile(path, 4 * 1024 * 1024, true);
+  assert.equal(read.toString(), 'abc');
+  assert.ok(read.buffer.byteLength < 16384);
+  await assert.rejects(boundedFile(path, 2), /unsafe or too large/);
+  await writeFile(path, '');
+  assert.equal((await boundedFile(path, 0)).length, 0);
+});
+
+test('verification reuse remains correct across concurrent workers and CLI validates requirement IDs', async t => {
+  const ctx = await fixture(t);
+  await bind(ctx, { '1.1': price });
+  const { service } = await import('../src/workspace.mjs');
+  const a = service(ctx.binding);
+  const b = service(ctx.binding);
+  const input = { spec: 'pricing' };
+  const output = await Promise.all([a('verify', input), b('verify', input)]);
+  assert.equal(output.filter(result => result.record).length, 1);
+  assert.ok(output.some(result => ['verification_busy', 'no_checks'].includes(result.code)));
+  assert.equal((await b('verify', input)).code, 'no_checks');
+  assert.equal(ctx.execute('status', ['--requirement', 'bad']).code, 'invalid_requirement');
+});
+
 test('worker deadlines and cancellation terminate pending commands', async () => {
   const args = ['-e', 'setInterval(() => {}, 1000)'];
   await assert.rejects(run(process.execPath, args, undefined, { timeout: 20 }), /timed out/);
   const controller = new AbortController();
   const pending = run(process.execPath, args, undefined, { signal: controller.signal });
   controller.abort();
-  await assert.rejects(pending, /Cancelled/);
+  await assert.rejects(pending, { name: 'AbortError', message: 'Cancelled.' });
+  await assert.rejects(run(process.execPath, ['-e', 'process.kill(process.pid, "SIGTERM")'], undefined,
+    { captureExit: true }), /Kujo worker failed/);
 });
 
 test('MCP registers bounded tools, structured results, profiles and validates arguments', async t => {
@@ -232,6 +321,33 @@ test('MCP registers bounded tools, structured results, profiles and validates ar
   assert.ok(!list.result.tools.some(item => item.name === 'kujo_spec_verify'));
   const doctor = await request('tools/call', { name: 'kujo_doctor' });
   assert.equal(doctor.result.structuredContent.ok, true);
+  const malformed = await request('tools/call', { name: 'kujo_doctor', arguments: null });
+  assert.equal(malformed.error.code, -32602);
+  const malformedUtf8 = once(lines, 'line');
+  child.stdin.write(Buffer.concat([Buffer.from('{"jsonrpc":"2.0","id":6,"method":"'), Buffer.from([255]), Buffer.from('"}\n')]));
+  assert.equal(JSON.parse((await malformedUtf8)[0]).error.code, -32700);
+  const oversized = once(lines, 'line');
+  child.stdin.write('a'.repeat(32768));
+  child.stdin.write('z\n');
+  assert.equal(JSON.parse((await oversized)[0]).error.code, -32600);
+  const repeated = await request('initialize', { protocolVersion: '2025-11-25', capabilities: {} });
+  assert.equal(repeated.error.code, -32600);
+  const replies = new Promise(resolve => {
+    const entries = [];
+    const receive = line => {
+      entries.push(JSON.parse(line));
+      if (entries.length === 2) {
+        lines.off('line', receive);
+        resolve(entries);
+      }
+    };
+    lines.on('line', receive);
+  });
+  const raw = JSON.stringify({ jsonrpc: '2.0', id: 'duplicate-check', method: 'tools/list' }) + '\n';
+  child.stdin.write(raw + raw);
+  const duplicate = await replies;
+  assert.equal(duplicate.find(reply => reply.id === null)?.error.code, -32600);
+  assert.ok(duplicate.find(reply => reply.id === 'duplicate-check')?.result.tools);
   const discovery = await request('tools/call', { name: 'kujo_catalog_discover', arguments: { kind: 'factory' } });
   assert.equal(discovery.result.structuredContent.total, 5);
   const inspection = await request('tools/call', { name: 'kujo_catalog_inspect', arguments: { id: 'kujo.patchbrief.changes.summarize' } });
@@ -872,4 +988,68 @@ test('operator connector registration stays workspace scoped and preserves appro
   assert.equal(ctx.install('--collaboration', ctx.workspace).status, 1);
   assert.equal(ctx.install('--software-factory', 'off').status, 0);
   assert.equal(JSON.parse(await readFile(mcp)).mcpServers['kujo-software-factory'], undefined);
+});
+
+
+test('canonical connector reports signal termination as a failure', async t => {
+  const ctx = await fixture(t);
+  const external = join(ctx.state, 'software-factory');
+  await mkdir(join(external, 'bin'), { recursive: true });
+  await writeFile(join(external, 'bin/software-factory.mjs'), 'process.kill(process.pid, "SIGTERM");');
+  assert.equal(ctx.install('--software-factory', external).status, 0);
+  const output = spawnSync(process.execPath, [join(root, 'src/canonical-mcp.mjs'), ctx.binding, 'software'],
+    { encoding: 'utf8', timeout: 10000 });
+  assert.equal(output.status, 143, output.stderr);
+});
+
+test('Ability cancellation reaches the runtime worker and preserves a cancelled receipt', async t => {
+  const sources = process.env.KUJO_ABILITY_SOURCES || join(root, '..');
+  const adapter = process.env.KUJO_CMD_ADAPTER || join(sources, 'kujo-cmd');
+  if (!(await realpath(adapter).catch(() => null))) return t.skip('Canonical Ability adapter is unavailable.');
+  const ctx = await fixture(t, ['--ability-profile', 'full', '--ability-adapter', adapter, '--ability-sources', sources]);
+  const mailbox = join(ctx.state, 'ready');
+  const terminalMailbox = join(ctx.state, 'terminal-ready');
+  await mkdir(mailbox);
+  await mkdir(terminalMailbox);
+  const launcher = join(ctx.state, 'runtime-fixture');
+  await writeFile(launcher, '#!/bin/sh\n' +
+    'if [ "$1" = --version ]; then echo "kujo 1.10.0"; exit 0; fi\n' +
+    'case "$*" in *terminal.kujo) marker="' + join(terminalMailbox, 'started') + '";; ' +
+    '*) marker="' + join(mailbox, 'started') + '";; esac\n' +
+    ': > "$marker"\nexec /bin/sleep 60\n', { mode: 0o700 });
+  assert.equal(ctx.install('--kujo', launcher).status, 0);
+  await writeFile(join(ctx.workspace, 'example.kujo'), 'print("check")\n');
+  const { binding: loadBinding } = await import('../src/workspace.mjs');
+  const { executeAbility } = await import('../src/ability.mjs');
+  const config = await loadBinding(ctx.binding);
+  const controller = new AbortController();
+  const watcher = watch(mailbox);
+  t.after(() => { watcher.close(); controller.abort(); });
+  const started = once(watcher, 'change', { signal: AbortSignal.timeout(15000) });
+  const pending = executeAbility(config, 'execute', { surface: 'mcp', request: {
+    id: 'kujo.runtime.source.check', invocation: 'offline-cancellation', input: { file: 'example.kujo' },
+  } }, controller.signal);
+  const ready = await Promise.race([started, pending.then(result => { throw new Error(JSON.stringify(result)); })]);
+  assert.equal(ready[1], 'started');
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+  const requestFile = join(ctx.state, 'request.json');
+  await writeFile(join(ctx.workspace, 'terminal.kujo'), 'print("check")\n');
+  await writeFile(requestFile, JSON.stringify({
+    id: 'kujo.runtime.source.check', invocation: 'terminal-cancellation', input: { file: 'terminal.kujo' },
+  }));
+  const terminalWatcher = watch(terminalMailbox);
+  t.after(() => terminalWatcher.close());
+  const terminalReady = once(terminalWatcher, 'change', { signal: AbortSignal.timeout(15000) });
+  const terminal = spawn(process.execPath, [cli, 'ability-execute', '--binding', ctx.binding, '--request', requestFile]);
+  t.after(() => terminal.kill());
+  const terminalExit = once(terminal, 'close');
+  const entered = await Promise.race([terminalReady, terminalExit.then(() => { throw new Error('CLI exited before starting the check.'); })]);
+  assert.equal(entered[1], 'started');
+  terminal.kill('SIGINT');
+  assert.deepEqual(await terminalExit, [130, null]);
+  const receipts = (await readFile(join(config.state, 'abilities/receipts.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+  for (const invocation of ['offline-cancellation', 'terminal-cancellation']) {
+    assert.equal(receipts.find(receipt => receipt.invocation_id === invocation)?.status, 'cancelled');
+  }
 });
