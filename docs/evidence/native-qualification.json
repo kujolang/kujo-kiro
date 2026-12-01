@@ -1,0 +1,53 @@
+{
+  "platform": "macOS 26.6.2 x86_64",
+  "kujo_runtime": "1.10.0",
+  "cli": {
+    "version": "3.8.0",
+    "binary_download_sha256": "f606bbb90b9ecc8729f9914bbc85e177d6efe478f8098c5031252755c3b2eb87",
+    "fixture": "pricing",
+    "tools": [
+      {
+        "name": "@kujo-kiro/kujo_spec_verify",
+        "status": "completed"
+      },
+      {
+        "name": "@kujo-kiro/kujo_evidence",
+        "status": "completed"
+      }
+    ],
+    "criteria": {
+      "1.1": "passed"
+    },
+    "receipt_id": "1796083971535-feaaf052-bad9-4824-b7be-10d8eb632e96",
+    "receipt_sha256": "8193ca570fb30cfc99c37d1b094941870f900863c96a179f7f07d8d2f1f970ed",
+    "host_response_matches_local_receipt": true,
+    "delegation_non_interactive": "Native subagent call was held by Kiro approval and never executed.",
+    "delegation_interactive": {
+      "subagent": "kujo-chain-code-reviewer",
+      "native_approval_observed": true,
+      "operator_selection": "allow once",
+      "subagent_started": true,
+      "fixture_workflow": "Stopped when the agent requested additional reads. No verified handoff was retained."
+    }
+  },
+  "ide": {
+    "version": "1.5.49",
+    "native_spec_listed": "pricing",
+    "account": "sign-in required",
+    "native_mcp_and_hook_execution": "unqualified"
+  },
+  "workcell": {
+    "revision": "bc3f47afe54977fe4b4f8a00fd499c138f20779b",
+    "backend": "Docker 29.5.2 (Colima)",
+    "base_image_id": "2f3ac9ae0fb0",
+    "origin": "local Ability handler, terminal approval",
+    "run_id": "wc-ed4b523b42664ff69f227ebc087c4117",
+    "receipt_id": "receipt-845c8d7d-1258-46c7-ab73-aebae3f2c408",
+    "duration_ms": 3757,
+    "exit_code": 0,
+    "changed_files": 0,
+    "cleanup": "complete",
+    "canonical_verify_ok": true,
+    "verified_manifest_files": 9
+  }
+}
