@@ -28,6 +28,7 @@ The optional Ability profile registers `kujo_ability_list`, `kujo_ability_inspec
 | RunLedger / Casefile / Lens / Agent Black Box | CMD profiles include RunLedger, Casefile and Lens bindings. Browser and service checks require the canonical prerequisites. Black Box replay remains catalog-only. |
 | Muzzle / Watchdog / Concord / governance | Available through installed CMD profiles with canonical effects and approval controls. The Workcell adapter applies an additional local isolation profile. |
 | Agent Registry / Chain of Command / collaboration | Optional OBSERVE/PROPOSE custom-agent projection and explicit named native delegation. A local Collaboration connector reads scoped roster and delivery state. Native delegation and external collaboration execution remain unqualified. |
+| Foreman / source review | Local verification planning, evidence judgment, source diagnostics summaries, formatting fingerprints and execution snapshot previews and approval-bound canonical starter creation. |
 | MCP core | Bounded repository metadata and generated manifest checks reuse the canonical Kujo pack. |
 | RAG / PackWrite / Howl / knowledge | Installed CMD profiles provide the canonical query, artifact and verification bindings. Effectful operations need approval. |
 | Factories | The five existing factories have canonical connector or CLI bindings. Software Factory supports local mission drafting and canonical admission. Model-backed submission and cross-factory continuity remain unqualified. |

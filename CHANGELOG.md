@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Foreman verification planning and caller-supplied release judgment, approval-bound RunLedger correlation, and pinned OpenCode source review and starters.
+
 - Added opt-in canonical Ability profiles, content-bound approvals, private receipt inspection, and Workcell and Dispatch bindings.
 - Added restricted native Agent Registry projections, named delegation, and workspace-bound canonical factory and collaboration connections.
 - Added local Software Factory mission drafts from Kiro specifications.

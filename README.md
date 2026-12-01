@@ -7,7 +7,7 @@
 
 Run local acceptance checks for [Kiro](https://kiro.dev/) specifications. Kujo links numbered requirements to design decisions and tasks, records what each approved check found, and flags stale evidence when the spec or checked artifact changes.
 
-**Release candidate.** Local verification and Kiro CLI Power installation passed. Signed-in MCP execution in Kiro IDE and CLI still needs verification. [Integration status](docs/integration-status.md)
+**Release candidate.** Signed-in Kiro CLI 3.8.0 verified a specification and retrieved its receipt. Live MCP testing in Kiro IDE remains open. [Integration status](docs/integration-status.md)
 
 ## Install
 
