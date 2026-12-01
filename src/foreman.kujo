@@ -1,10 +1,22 @@
-from src.engine import plan_verification
+from src.engine import analyze_change, plan_verification, run_verification
+from src.repair import apply_repair
 from src.judge import decide
 
 request := parse_json(read_stdin(32768))
 input := request["input"]
 if request["id"] == "kujo.foreman.verification.plan" {
     print(to_json(plan_verification(input["repository"])))
+} else if request["id"] == "kujo.foreman.change.analyze" {
+    print(to_json(analyze_change(input["repository"], input["base_ref"], input["head_ref"])))
+} else if request["id"] == "kujo.foreman.repair.apply-bounded" {
+    print(to_json(apply_repair(input["repository"], input["proposal"], {"max_repair_files": 1, "max_repair_lines": 1}, {})))
+} else if request["id"] == "kujo.foreman.verification.execute" {
+    plan := plan_verification(input["repository"])
+    for check in plan["checks"] {
+        if check["id"] == input["check_id"] {
+            print(to_json(run_verification(input["repository"], check, input["runtime"])))
+        }
+    }
 } else {
     print(to_json(decide(input["run"])))
 }

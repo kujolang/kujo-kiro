@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import { digest, root, run, validatePolicy } from '../src/runtime.mjs';
@@ -335,7 +337,7 @@ test('canonical Ability profiles enforce approval and call canonical Dispatch, W
   const invoke = (action, input) => executeAbility(config, action, input);
   const listed = await invoke('list', {});
   assert.equal(listed.profile, 'full');
-  assert.equal(listed.abilities.length + listed.unavailable.length, 70);
+  assert.equal(listed.abilities.length + listed.unavailable.length, 88);
   const call = (id, input, invocation = 'fixture') => ({ request: { id, invocation, input }, surface: 'mcp' });
   for (const [id, input] of [['kujo.dispatch.workflow.validate', { workflow_file: 'workflow.json' }],
     ['kujo.workcell.definition.inspect', { file: 'workcell.json' }]]) {
@@ -511,6 +513,15 @@ test('OpenCode source review uses the pinned read-side tools and leaves files al
   });
   assert.equal(snapshot.ok, true, JSON.stringify(snapshot));
   assert.deepEqual(snapshot.result.files, [{ path: 'pricing.kujo', sha256: digest('print(60)\n'), size: 10 }]);
+  const execution = { request: { id: 'kujo.opencode.source.execute', invocation: 'run-reviewed',
+    input: snapshot.result.execution_input }, surface: 'mcp' };
+  const plan = await executeAbility(config, 'plan', execution);
+  const exact = { ...execution, planDigest: plan.plan.plan_digest };
+  assert.equal((await executeAbility(config, 'execute', exact)).code, 'ability_approval_required');
+  const approval = await executeAbility(config, 'approve', exact);
+  const actual = await executeAbility(config, 'execute', { ...exact, approvalId: approval.approval_id });
+  assert.equal(actual.ok, true, JSON.stringify(actual));
+  assert.equal(actual.result.sandbox, 'kujo-untrusted');
   const escaped = await invoke('kujo.opencode.source.preview', {
     mode: 'run', entry: '../pricing.kujo', files: ['../pricing.kujo'],
   }, 'escaped-snapshot');
@@ -552,6 +563,154 @@ test('canonical starter creation is approval-bound and detects later edits', asy
   assert.equal((await invoke('execute', call('preview', target, 'existing-starter'))).ok, false);
 });
 
+test('canonical local knowledge, MCP generation, and agent smoke use no provider', async t => {
+  const sources = process.env.KUJO_ABILITY_SOURCES || join(root, '..');
+  const adapter = process.env.KUJO_CMD_ADAPTER || join(sources, 'kujo-cmd');
+  for (const path of ['kujo-opencode/lib/knowledge.mjs', 'rag/main.kujo', 'mcp/mcp.kujo',
+    'agents-sdk/examples/examples_smoke_runner.kujo']) {
+    if (!(await realpath(join(sources, path)).catch(() => null))) return t.skip('Canonical workspace tool sources are unavailable.');
+  }
+  const ctx = await fixture(t, ['--ability-profile', 'full', '--ability-adapter', adapter, '--ability-sources', sources]);
+  const { binding: loadBinding } = await import('../src/workspace.mjs');
+  const { executeAbility } = await import('../src/ability.mjs');
+  const config = await loadBinding(ctx.binding);
+  const invoke = (action, input) => executeAbility(config, action, input);
+  const call = (id, input, invocation = id.split('.').at(-1)) => ({ request: { id, input, invocation }, surface: 'mcp' });
+  async function approved(request) {
+    const planned = await invoke('plan', request);
+    assert.equal(planned.ok, true, JSON.stringify(planned));
+    const reviewed = { ...request, planDigest: planned.plan.plan_digest };
+    const approval = await invoke('approve', reviewed);
+    assert.equal(approval.ok, true, JSON.stringify(approval));
+    const result = await invoke('execute', { ...reviewed, approvalId: approval.approval_id });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    return result;
+  }
+
+  await mkdir(join(ctx.workspace, 'docs'));
+  const guide = join(ctx.workspace, 'docs', 'guide.md');
+  await writeFile(guide, '# Kiro guide\n\nUse an explicit workspace and review acceptance receipts.\n');
+  const preview = await invoke('execute', call('kujo.opencode.knowledge.preview', { path: 'docs' }));
+  assert.equal(preview.ok, true, JSON.stringify(preview));
+  assert.equal(preview.result.files[0].path, 'guide.md');
+  assert.equal((await approved(call('kujo.opencode.knowledge.index', preview.result.index_input))).result.state, 'indexed');
+  assert.equal((await invoke('execute', call('kujo.opencode.knowledge.status', {}))).result.state, 'current');
+  const answer = await invoke('execute', call('kujo.opencode.knowledge.query', { question: 'How should I review acceptance receipts?' }));
+  assert.equal(answer.ok, true, JSON.stringify(answer));
+  assert.equal(answer.result.citation_root, 'docs');
+  const privateAnswer = await invoke('receipt', { id: answer.receipt.receipt_id });
+  assert.match(JSON.stringify(privateAnswer.receipt.result.result), /guide[.]md/);
+  await writeFile(guide, '# Changed\n');
+  assert.equal((await invoke('execute', call('kujo.opencode.knowledge.status', {}, 'changed-corpus'))).result.state, 'stale');
+  assert.equal((await approved(call('kujo.opencode.knowledge.recover', {}))).result.recovered, false);
+
+  const target = { output_dir: 'mcp-fixture' };
+  const mcpPreview = await invoke('execute', call('kujo.opencode.mcp.preview', target, 'mcp-preview'));
+  assert.equal(mcpPreview.ok, true, JSON.stringify(mcpPreview));
+  await assert.rejects(realpath(join(ctx.workspace, target.output_dir)), { code: 'ENOENT' });
+  const generated = await approved(call('kujo.opencode.mcp.generate', target));
+  assert.ok(generated.result.generated_tools > 0);
+  assert.equal((await approved(call('kujo.hermes.mcp.make.execute', { output_dir: 'profile-fixture' }))).result.exit_code, 0);
+  await realpath(join(ctx.workspace, 'profile-fixture', 'repo-profile.json'));
+  const smoke = await approved(call('kujo.opencode.agents.smoke', {}));
+  assert.ok(smoke.result.examples.length >= 7);
+  assert.ok(smoke.result.examples.every(example => example.passed && !example.requires_network));
+});
+
+test('private service profile controls Gateway discovery, Leash delivery, and Watchdog reads', async t => {
+  const sources = process.env.KUJO_ABILITY_SOURCES || join(root, '..');
+  const adapter = process.env.KUJO_CMD_ADAPTER || join(sources, 'kujo-cmd');
+  if (!(await realpath(join(sources, 'kujo-opencode/lib/gateway.mjs')).catch(() => null))) {
+    return t.skip('Canonical service adapters are unavailable.');
+  }
+  const ctx = await fixture(t, ['--ability-profile', 'full', '--ability-adapter', adapter, '--ability-sources', sources]);
+  const { binding: loadBinding } = await import('../src/workspace.mjs');
+  const { executeAbility } = await import('../src/ability.mjs');
+  const tool = { name: 'fixture_read', abilityId: 'kujo.fixture.read', abilityVersion: '1.0.0',
+    abilityDigest: 'a'.repeat(64), execution: '/v1/abilities/fixture/read/run',
+    inputSchema: { type: 'object' }, outputSchema: { type: 'object' }, effects: [{ kind: 'read', resource: 'fixture' }] };
+  const { LocalAbilityRuntime, FileAbilityState, digest: canonicalDigest } =
+    await import(pathToFileURL(join(sources, 'kujo-opencode/.generated/local-runtime.mjs')));
+  const definition = { schema: 'kujo.ability/v1', id: tool.abilityId, version: tool.abilityVersion,
+    description: 'Read a synthetic value.', input_schema: tool.inputSchema, output_schema: tool.outputSchema,
+    effects: tool.effects, idempotency: { mode: 'intrinsic' } };
+  tool.abilityDigest = canonicalDigest(definition);
+  const profile = { schema: 'kujo.ability-profile/v1', id: 'kujo.profile.fixture', version: '1.0.0',
+    description: 'Gateway test', default: true, extends: [], ability_ids: [definition.id], metadata: {} };
+  const remote = new LocalAbilityRuntime({ abilities: [{ definition, tool: { name: tool.name }, handler: async () => ({ value: 73 }) }],
+    profiles: [profile], profileId: profile.id,
+    state: new FileAbilityState({ statePath: join(ctx.state, 'remote.json'), receiptsPath: join(ctx.state, 'remote-receipts.jsonl') }) });
+  const calls = [];
+  const server = createServer(async (req, res) => {
+    calls.push({ url: req.url, token: req.headers.authorization });
+    if (req.url === '/v1/ai/mcp/tools') {
+      res.end(JSON.stringify({ tools: [tool, { ...tool, name: 'withheld', abilityId: 'kujo.fixture.withheld' }] }));
+    } else if (req.url === tool.execution) {
+      const parts = [];
+      for await (const chunk of req) parts.push(chunk);
+      const payload = JSON.parse(Buffer.concat(parts));
+      const value = await remote.execute({ abilityId: definition.id, input: payload.input,
+        controls: { invocationId: payload.invocation_id } });
+      res.end(JSON.stringify({ receipt: value.receipt }));
+    } else if (req.url === '/v1/intervention-events') {
+      const parts = [];
+      for await (const chunk of req) parts.push(chunk);
+      const event = JSON.parse(Buffer.concat(parts));
+      res.end(JSON.stringify({ status: 'awaiting_decision', event_id: event.event_id }));
+    } else {
+      res.end(JSON.stringify({ synthetic_metric: 17 }));
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const servicePath = join(ctx.state, 'services.json');
+  const services = { gateway: { origin, token: 'fixture-gateway', allow: [tool.abilityId] },
+    leash: { origin, token: 'fixture-leash' }, watchdog: { origin, token: 'fixture-watchdog' } };
+  await writeFile(servicePath, JSON.stringify(services), { mode: 0o600 });
+  assert.equal(ctx.install('--ability-services', servicePath).status, 0);
+  const config = await loadBinding(ctx.binding);
+  const invoke = (action, input) => executeAbility(config, action, input);
+  const call = (id, input, invocation = id.split('.').at(-1)) => ({ request: { id: 'kujo.opencode.' + id, input, invocation }, surface: 'mcp' });
+  const listed = await invoke('execute', call('gateway.list', {}));
+  assert.deepEqual(listed.result.tools, [tool]);
+  const state = await invoke('execute', call('leash.status', {}));
+  assert.equal(state.result.configured, true);
+  assert.equal(calls.length, 1);
+  const watchdog = await invoke('execute', call('watchdog.read', { path: '/healthz' }));
+  assert.equal(watchdog.result.http_status, 200);
+  assert.deepEqual(calls[1], { url: '/healthz', token: 'Bearer fixture-watchdog' });
+
+  const delivery = call('leash.deliver', { origin, event: { event_id: 'leash-fixture' } });
+  const plan = await invoke('plan', delivery);
+  const exact = { ...delivery, planDigest: plan.plan.plan_digest };
+  assert.equal((await invoke('execute', exact)).code, 'ability_approval_required');
+  const approval = await invoke('approve', exact);
+  await writeFile(servicePath, JSON.stringify({ ...services, watchdog: { origin } }));
+  assert.equal((await invoke('execute', { ...exact, approvalId: approval.approval_id })).code, 'ability_plan_changed');
+  await writeFile(servicePath, JSON.stringify(services));
+  const delivered = await invoke('execute', { ...exact, approvalId: approval.approval_id });
+  assert.equal(delivered.result.status, 'awaiting_decision');
+  assert.deepEqual(calls[2], { url: '/v1/intervention-events', token: 'Bearer fixture-leash' });
+  assert.ok(!JSON.stringify(delivered).includes('fixture-leash'));
+  const denied = call('gateway.call', { origin, tool: { ...tool, abilityId: 'kujo.fixture.withheld' },
+    input: {}, invocation_id: 'withheld', idempotency_key: 'withheld' });
+  const deniedPlan = await invoke('plan', denied);
+  const deniedExact = { ...denied, planDigest: deniedPlan.plan.plan_digest };
+  const deniedGrant = await invoke('approve', deniedExact);
+  assert.equal((await invoke('execute', { ...deniedExact, approvalId: deniedGrant.approval_id })).code, 'kiro_service_ability_denied');
+  assert.equal(calls.length, 3);
+  const allowed = call('gateway.call', { origin, tool, input: {}, invocation_id: 'gateway-fixture',
+    idempotency_key: 'gateway-fixture' }, 'allowed-gateway');
+  const allowedPlan = await invoke('plan', allowed);
+  const allowedExact = { ...allowed, planDigest: allowedPlan.plan.plan_digest };
+  const allowedGrant = await invoke('approve', allowedExact);
+  const returned = await invoke('execute', { ...allowedExact, approvalId: allowedGrant.approval_id });
+  assert.equal(returned.result.remote_status, 'succeeded', JSON.stringify(returned));
+  assert.match(returned.result.remote_receipt_id, /^receipt-/);
+  assert.deepEqual(calls.at(-1), { url: tool.execution, token: 'Bearer fixture-gateway' });
+});
+
 test('Foreman plans local checks and labels caller-supplied release evidence', async t => {
   const sources = process.env.KUJO_ABILITY_SOURCES || join(root, '..');
   const adapter = process.env.KUJO_CMD_ADAPTER || join(sources, 'kujo-cmd');
@@ -570,6 +729,47 @@ test('Foreman plans local checks and labels caller-supplied release evidence', a
   assert.ok(plan.result.checks.some(check => check.id === 'verify-node-tests'));
   const outside = await invoke('kujo.foreman.verification.plan', { repository: '..' }, 'outside-foreman');
   assert.equal(outside.ok, false);
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', ctx.workspace, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  git('add', 'package.json');
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'Base');
+  const base = git('rev-parse', 'HEAD');
+  await writeFile(join(ctx.workspace, 'review.txt'), 'Synthetic change\n');
+  git('add', 'review.txt');
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'Head');
+  const head = git('rev-parse', 'HEAD');
+  const changes = await invoke('kujo.foreman.change.analyze', { repository: '.', base_ref: base, head_ref: head });
+  assert.equal(changes.result.ok, true, JSON.stringify(changes));
+  assert.equal(changes.result.changed_files, 1);
+  assert.equal(changes.result.head_commit, head);
+  async function reviewed(id, input, invocation) {
+    const request = { request: { id, input, invocation }, surface: 'mcp' };
+    const plan = await executeAbility(config, 'plan', request);
+    assert.equal(plan.ok, true, JSON.stringify(plan));
+    const exact = { ...request, planDigest: plan.plan.plan_digest };
+    const approval = await executeAbility(config, 'approve', exact);
+    return executeAbility(config, 'execute', { ...exact, approvalId: approval.approval_id });
+  }
+  const target = join(ctx.workspace, 'review.txt');
+  const typo = 'We saw threee items.\n';
+  await writeFile(target, typo);
+  const repaired = await reviewed('kujo.foreman.repair.apply-bounded', {
+    repository: '.', idempotency_key: 'foreman-fixture-repair',
+    proposal: { kind: 'deterministic', rule: 'docs-common-typo-v1', path: 'review.txt',
+      expected_digest: digest(typo), find: 'threee', replace: 'three' },
+  }, 'foreman-fixture-repair');
+  assert.equal(repaired.result.ok, true, JSON.stringify(repaired));
+  assert.equal(repaired.result.after_digest, digest('We saw three items.\n'));
+  assert.equal(await readFile(target, 'utf8'), typo);
+  await writeFile(join(ctx.workspace, 'main.kujo'), 'print(60)\n');
+  const staticCheck = await reviewed('kujo.foreman.verification.execute', { repository: '.', check_id: 'verify-kujo-check' }, 'foreman-static');
+  assert.equal(staticCheck.result.status, 'passed', JSON.stringify(staticCheck));
+  const nodeCheck = await reviewed('kujo.foreman.verification.execute', { repository: '.', check_id: 'verify-node-tests' }, 'foreman-node');
+  assert.equal(nodeCheck.result.status, 'blocked', JSON.stringify(nodeCheck));
   const verdict = await invoke('kujo.foreman.release.judge', { run: {} });
   assert.equal(verdict.ok, true, JSON.stringify(verdict));
   assert.equal(verdict.result.disposition, 'BLOCKED');
@@ -604,6 +804,26 @@ test('projects and removes a bounded native registry agent and rejects an effect
   assert.equal(ctx.install('--agents', 'chain.code-reviewer', '--agent-registry', fixtureRegistry).status, 1);
   assert.equal(ctx.uninstall().status, 0);
   await assert.rejects(readFile(profile), { code: 'ENOENT' });
+});
+
+test('WebOps launch denies site directories outside the approved workspace', async t => {
+  const sources = process.env.KUJO_ABILITY_SOURCES || join(root, '..');
+  const adapter = process.env.KUJO_CMD_ADAPTER || join(sources, 'kujo-cmd');
+  if (!(await realpath(join(sources, 'webops-factory/src/factory.py')).catch(() => null))) {
+    return t.skip('Canonical WebOps source is unavailable.');
+  }
+  const ctx = await fixture(t, ['--ability-profile', 'full', '--ability-adapter', adapter, '--ability-sources', sources]);
+  const { binding: loadBinding } = await import('../src/workspace.mjs');
+  const { executeAbility } = await import('../src/ability.mjs');
+  const config = await loadBinding(ctx.binding);
+  await writeFile(join(ctx.workspace, 'mission.json'), JSON.stringify({ site: ctx.state }));
+  const input = { request: { id: 'kujo.kiro.factory.webops.run', invocation: 'outside-webops',
+    input: { mission_file: 'mission.json', mode: 'fixture' } }, surface: 'mcp' };
+  const plan = await executeAbility(config, 'plan', input);
+  const exact = { ...input, planDigest: plan.plan.plan_digest };
+  const approval = await executeAbility(config, 'approve', exact);
+  const result = await executeAbility(config, 'execute', { ...exact, approvalId: approval.approval_id });
+  assert.equal(result.code, 'factory_site_outside_workspace');
 });
 
 test('operator connector registration stays workspace scoped and preserves approvals', async t => {

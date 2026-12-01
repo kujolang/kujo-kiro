@@ -1,5 +1,8 @@
+import { executeReviewedSource } from './source-execute.mjs';
+import { readServices, serviceAbility, serviceEntries, serviceResult } from './service-abilities.mjs';
+import { knowledgeJournal, workspaceAbility, workspaceEntries, workspaceResult } from './workspace-abilities.mjs';
 import { openCodeAvailable, openCodeEntries, openCodeRevision, sourceReview, starter } from './opencode-ability.mjs';
-import { foreman, foremanEntries } from './foreman.mjs';
+import { foreman, foremanEntries, foremanTarget } from './foreman.mjs';
 import { correlateRunledger, runledgerEntries, runledgerTarget } from './runledger-ability.mjs';
 import { mcpCoreAbility, mcpCoreEntries } from './mcp-core-ability.mjs';
 import { runtimeAbility, runtimeEntries } from './runtime-ability.mjs';
@@ -54,9 +57,21 @@ function outputFor(receipt) {
   if (receipt.ability_id === 'kujo.mcp.manifest.validate') {
     return Object.fromEntries(['passed', 'error_count', 'checks_passed', 'checks_failed'].map(key => [key, result[key]]));
   }
+  if (receipt.ability_id === 'kujo.foreman.change.analyze') {
+    return { ok: result.ok, base_commit: result.base_commit, head_commit: result.head_commit,
+      changed_files: result.artifact?.data?.file_count };
+  }
   if (receipt.ability_id === 'kujo.foreman.verification.plan') {
     return { ok: result.ok, checks: result.checks.map(({ id, name, command, required, capability }) =>
       ({ id, name, command, required, capability })) };
+  }
+  if (receipt.ability_id === 'kujo.foreman.repair.apply-bounded') {
+    const { ok, code, before_digest, after_digest, applied_to_workspace } = result;
+    return { ok, code, before_digest, after_digest, applied_to_workspace };
+  }
+  if (receipt.ability_id === 'kujo.foreman.verification.execute') {
+    const { exit_code, output_digest, reason } = result.receipt;
+    return { status: result.status, exit_code, output_digest, reason };
   }
   if (receipt.ability_id === 'kujo.foreman.release.judge') {
     return { disposition: result.disposition, evidence_complete: result.evidence_complete,
@@ -68,6 +83,11 @@ function outputFor(receipt) {
     return { kind, digest, destination, creation_input, files: files.map(({ path, sha256 }) => ({ path, sha256 })) };
   }
   if (receipt.ability_id.startsWith('kujo.opencode.starter.')) return result;
+  if (receipt.ability_id.startsWith('kujo.opencode.knowledge.') || receipt.ability_id.startsWith('kujo.opencode.mcp.') ||
+      ['kujo.hermes.mcp.make.execute', 'kujo.opencode.agents.smoke'].includes(receipt.ability_id)) {
+    return workspaceResult(receipt.ability_id, result);
+  }
+  if (/^kujo[.]opencode[.](gateway|leash|watchdog)[.]/.test(receipt.ability_id)) return serviceResult(receipt.ability_id, result);
   const summary = { exit_code: result.exit_code };
   const payload = result.structured;
   for (const key of ['ok', 'status', 'runtime_version', 'passed', 'failed', 'incomplete', 'verdict', 'total', 'files_changed', 'score', 'gate']) {
@@ -102,7 +122,7 @@ async function openRuntime(request) {
   const factories = matrix ? factoryEntries() : [];
   const extras = matrix ? [
     ...workcellEntries(matrix), ...factories, ...runtimeEntries(matrix), ...dispatchEntries(matrix),
-    ...mcpCoreEntries(matrix), ...foremanEntries(matrix), ...runledgerEntries(matrix), ...openCodeEntries(matrix),
+    ...mcpCoreEntries(matrix), ...foremanEntries(matrix), ...runledgerEntries(matrix), ...openCodeEntries(matrix), ...workspaceEntries(matrix), ...serviceEntries(matrix),
   ] : [];
   if (extras.length) {
     const profile = catalog.profiles.find(item => item.id === selected);
@@ -114,6 +134,7 @@ async function openRuntime(request) {
   const rows = [];
   const unavailable = [];
   const canUseOpenCode = matrix && await openCodeAvailable(join(config.sourceRoot, 'kujo-opencode'));
+  const serviceConfig = await readServices(config.serviceFile);
   for (const item of profileAbilities(catalog, selected)) {
     if (!item.source) { rows.push(item); continue; }
     const entry = catalog.sources.find(source => source.id === item.source);
@@ -122,7 +143,8 @@ async function openRuntime(request) {
     const secondary = item.adapter === 'mcp_core' ? join(config.sourceRoot, 'ability', 'ability.kujo') : null;
     if (await realpath(path).catch(() => null) !== path || !(await stat(path)).isDirectory() ||
         (secondary && await realpath(secondary).catch(() => null) !== secondary) ||
-        (item.adapter === 'opencode_review' && !canUseOpenCode)) {
+        (['opencode_review', 'workspace_tools', 'service'].includes(item.adapter) && !canUseOpenCode) ||
+        (item.service && !Object.hasOwn(serviceConfig.entries, item.service))) {
       unavailable.push({ id: item.definition.id, source: entry.id });
       continue;
     }
@@ -163,8 +185,8 @@ async function openRuntime(request) {
     const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
     canonicalHandlers.foreman = async (input, context) => {
       const normalized = input.repository === undefined ? input
-        : { repository: await paths.safeExistingDirectory(workspace.path, input.repository) };
-      return foreman(sources['kujo-foreman'].path, runtime, normalized, context);
+        : { ...input, repository: await paths.safeExistingDirectory(workspace.path, input.repository) };
+      return foreman(sources['kujo-foreman'].path, runtime, normalized, { ...context, paths, state });
     };
   }
   if (sources.runledger) {
@@ -181,15 +203,38 @@ async function openRuntime(request) {
       if (context.definition.id.startsWith('kujo.opencode.starter.')) {
         return starter(source, config.sourceRoot, runtime, workspace.path, input, context);
       }
+      if (context.definition.id === 'kujo.opencode.source.execute') {
+        return executeReviewedSource(source, runtime, workspace.path, state, input, context);
+      }
       return sourceReview(source, runtime, workspace.path, input, context);
     };
   }
+  if (canUseOpenCode) {
+    const adapter = join(config.sourceRoot, 'kujo-opencode');
+    const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
+    canonicalHandlers.workspace_tools = async (input, context) => {
+      if (!await openCodeAvailable(adapter)) throw new Error('Use the reviewed Kujo OpenCode source at ' + openCodeRevision);
+      const row = rows.find(item => item.definition.id === context.definition.id);
+      return workspaceAbility({ adapter, source: sources[row.source].path, runtime, project: workspace.path,
+        input, context, paths });
+    };
+  }
+  if (canUseOpenCode) {
+    const adapter = join(config.sourceRoot, 'kujo-opencode');
+    canonicalHandlers.service = async (input, context) => {
+      if (!await openCodeAvailable(adapter)) throw new Error('Use the reviewed Kujo OpenCode source at ' + openCodeRevision);
+      return serviceAbility(adapter, config.serviceFile, input, context);
+    };
+  }
   canonicalHandlers.runtime = (input, context) => runtimeAbility(runtime, workspace.path, input, context);
-  canonicalHandlers.factory = (input, context) => {
+  canonicalHandlers.factory = async (input, context) => {
     const operation = factories.find(item => item.definition.id === context.definition.id);
-    return factoryCommand(sources[operation.source].path, workspace.path, input, context);
+    const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
+    return factoryCommand(sources[operation.source].path, workspace.path, input, {
+      ...context, paths, state, browserCache: config.browserCache,
+    });
   };
-  return { app, rows, unavailable, canonicalDigest, receiptsPath };
+  return { app, rows, unavailable, canonicalDigest, receiptsPath, serviceChecksum: serviceConfig.checksum };
 }
 
 async function plan(request, runtime, envelope, item) {
@@ -198,7 +243,7 @@ async function plan(request, runtime, envelope, item) {
   if (!validate(input, item.definition.input_schema) || input.include_result === true) {
     throw new Error('Ability input does not match the canonical input schema or requests private diagnostics.');
   }
-  const base = resolve(workspace.path, input.path || '.');
+  const base = resolve(workspace.path, item.service ? '.' : input.path || '.');
   if (!within(workspace.path, base) || await realpath(base) !== base || !(await stat(base)).isDirectory()) {
     throw new Error('The selected Ability directory must be a real workspace directory.');
   }
@@ -218,6 +263,16 @@ async function plan(request, runtime, envelope, item) {
     const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
     evidence.runledger_record = (await runledgerTarget(paths, base, input)).checksum;
   }
+  if (id === 'kujo.opencode.knowledge.recover') {
+    const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
+    evidence.knowledge_journal = await knowledgeJournal(paths, base, input.name);
+  }
+  if (id === 'kujo.foreman.repair.apply-bounded' ||
+      (id === 'kujo.foreman.verification.execute' && input.check_id === 'verify-kujo-check')) {
+    const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
+    evidence.foreman_input = (await foremanTarget(paths, workspace.path, input, id)).checksum;
+  }
+  if (item.service) evidence.service_configuration = runtime.serviceChecksum;
   const definitionDigest = runtime.canonicalDigest(item.definition);
   const description = {
     ability_id: id, invocation, definition_digest: definitionDigest, effects: item.definition.effects,

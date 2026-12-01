@@ -131,9 +131,9 @@ async function configure(mode, values) {
         config.bindings = validatePolicy(JSON.parse(await boundedFile(policyPath, 65536, true)));
       }
       if (values['ability-profile'] === 'off') delete config.ability;
-      else if (values['ability-profile'] || values['ability-adapter'] || values['ability-sources'] || values['workcell-docker-socket']) {
+      else if (values['ability-profile'] || values['ability-adapter'] || values['ability-sources'] || values['workcell-docker-socket'] || values['ability-services'] || values['factory-browser-cache']) {
         config.ability = await prepareAbility(config, { profile: values['ability-profile'] || config.ability?.profile || 'essentials',
-          adapter: values['ability-adapter'], sources: values['ability-sources'], dockerSocket: values['workcell-docker-socket'] });
+          adapter: values['ability-adapter'], sources: values['ability-sources'], dockerSocket: values['workcell-docker-socket'], services: values['ability-services'], browserCache: values['factory-browser-cache'] });
       }
       await directory(join(state, 'evidence'), 0o700);
       await privateDirectory(join(state, 'evidence'));
@@ -224,7 +224,7 @@ async function main() {
   }
   const { values } = parseArgs({ args, options: Object.fromEntries([
     'agent-registry', 'agents', 'delegate-to', 'pack', 'software-factory', 'factory-grant', 'factory-actions', 'collaboration', 'collaboration-db', 'collaboration-workspace',
-    'ability-profile', 'ability-adapter', 'ability-sources', 'workcell-docker-socket', 'request', 'plan-digest', 'approval-id', 'query',
+    'ability-profile', 'ability-adapter', 'ability-sources', 'ability-services', 'factory-browser-cache', 'workcell-docker-socket', 'request', 'plan-digest', 'approval-id', 'query',
     'workspace', 'kujo', 'eval', 'policy', 'state-directory', 'review-gateway', 'steering', 'hook', 'binding', 'spec', 'requirement', 'id',
   ].map(name => [name, { type: 'string' }])) });
   if (['install', 'uninstall'].includes(command)) {

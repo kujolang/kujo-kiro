@@ -3007,10 +3007,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-foreman",
+          "Git SHA-1 object store"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -3290,10 +3296,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "scope": "Canonical documentation typo rule on a private candidate.",
+        "runtime_dependencies": [
+          "kujo-foreman"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -3452,10 +3464,17 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "scope": "Single-file static Kujo check. Project commands require Workcell.",
+        "runtime_dependencies": [
+          "kujo-foreman",
+          "Kujo static check"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -4071,10 +4090,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "mcp"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -6110,10 +6135,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "agents-sdk"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -6268,10 +6299,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "operator-configured service"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -6352,10 +6389,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "operator-configured service"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -6472,10 +6515,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "rag"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -6580,10 +6629,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "rag"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -6690,10 +6745,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "rag"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -6786,10 +6847,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "rag"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -6882,10 +6949,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "rag"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -7028,10 +7101,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "operator-configured service"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -7112,10 +7191,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "operator-configured service"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -7215,10 +7300,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "mcp"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -7318,10 +7409,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "mcp"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -7669,10 +7766,17 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "scope": "Reviewed run snapshots in untrusted mode. Test snapshots require Workcell.",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "restricted Kujo runtime"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {
@@ -8545,10 +8649,16 @@
         }
       ],
       "kiro": {
-        "status": "discovery-only",
-        "tool": "kujo_catalog_inspect",
+        "status": "optional-ability-profile",
+        "tool": "kujo_ability_execute",
+        "dependency": "kujolang/kujo-cmd@f2c35c2d1fbbae8f26da85372e5288333b9f3058",
         "ide": "qualification-pending",
-        "cli": "qualification-pending"
+        "cli": "qualification-pending",
+        "runtime_dependencies": [
+          "kujo-opencode",
+          "operator-configured service"
+        ],
+        "offline_test": "tests/integration.test.mjs"
       }
     },
     {

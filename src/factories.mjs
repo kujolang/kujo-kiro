@@ -1,5 +1,5 @@
-import { realpath } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { containedFile } from './ability.mjs';
 import { lastJson } from './dispatch-ability.mjs';
 import { boundedFile, digest, run } from './runtime.mjs';
@@ -36,23 +36,48 @@ export async function factoryCommand(source, workspace, input, context) {
   const script = join(source, operation.entry);
   if (await realpath(script) !== script) throw new Error('Factory entry point must be a plain local file.');
   const args = [script, operation.action];
+  let privateMission;
   if (operation.action === 'run') {
     const selected = containedFile(workspace, input.mission_file);
-    if (await realpath(selected) !== selected ||
-        digest(await boundedFile(selected, 4194304)) !== context.controls.files.mission_file) {
+    const bytes = await boundedFile(selected, 4194304);
+    if (await realpath(selected) !== selected || digest(bytes) !== context.controls.files.mission_file) {
       throw new Error('Factory mission file changed before launch.');
     }
-    args.push(selected);
-    if (operation.fixture) args.push(input.mode === 'fixture' ? '--fixture' : '--live');
+    if (operation.fixture) {
+      const mission = JSON.parse(bytes);
+      if (typeof mission.site !== 'string' || !mission.site || isAbsolute(mission.site)) {
+        throw Object.assign(new Error('Use a workspace-relative WebOps site directory.'), { code: 'factory_site_outside_workspace' });
+      }
+      mission.site = await context.paths.safeExistingDirectory(workspace, resolve(dirname(selected), mission.site));
+      privateMission = { contents: JSON.stringify(mission), mode: input.mode === 'fixture' ? '--fixture' : '--live' };
+    } else {
+      args.push(selected);
+    }
   } else {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$/.test(input.run_id)) throw new Error('Invalid canonical factory run ID.');
     args.push(input.run_id);
   }
   const command = operation.language === 'node' ? process.execPath : 'python3';
-  const result = await run(command, args, undefined, { cwd: source, signal: context.signal,
-    timeout: operation.action === 'run' ? 230000 : 10000, group: false, captureExit: true, environment: process.env });
-  const report = lastJson(result.stdout);
+  let temporary;
+  let result;
+  try {
+    if (privateMission) {
+      temporary = await mkdtemp(join(context.state, 'webops-mission-'));
+      const file = join(temporary, 'mission.json');
+      await writeFile(file, privateMission.contents, { flag: 'wx', mode: 0o600 });
+      args.push(file, privateMission.mode);
+    }
+    const browser = context.browserCache && operation.fixture ? { PLAYWRIGHT_BROWSERS_PATH: context.browserCache } : {};
+    result = await run(command, args, undefined, { cwd: source, signal: context.signal,
+      timeout: operation.action === 'run' ? 230000 : 10000, group: false, captureExit: true,
+      environment: { ...process.env, ...browser } });
+  } finally {
+    if (temporary) await rm(temporary, { force: true, recursive: true });
+  }
+  const firstObject = result.stdout.indexOf('\n{');
+  const report = lastJson(operation.fixture && firstObject >= 0 ? result.stdout.slice(firstObject + 1) : result.stdout);
   if (result.code !== 0) throw Object.assign(new Error('Canonical factory reported an incomplete or failed operation.'),
     { code: 'factory_command_failed', details: { exit_code: result.code, ...(report ? { structured: report } : {}) } });
-  return { exit_code: result.code, ...(report ? { structured: report } : {}) };
+  return { exit_code: result.code, ...(report ? { structured: report } : {}),
+    ...(operation.fixture && typeof report?.id === 'string' ? { run_id: report.id } : {}) };
 }

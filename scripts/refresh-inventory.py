@@ -51,7 +51,9 @@ def main():
             "kujo.workcell.definition.validate", "kujo.workcell.definition.inspect",
             "kujo.opencode.starter.preview", "kujo.opencode.starter.create", "kujo.opencode.starter.inspect",
             "kujo.opencode.source.inspect", "kujo.opencode.source.format", "kujo.opencode.source.preview",
-            "kujo.foreman.verification.plan", "kujo.foreman.release.judge", "kujo.opencode.runledger.correlate",
+            "kujo.opencode.source.execute",
+            "kujo.foreman.repair.apply-bounded", "kujo.foreman.verification.execute",
+            "kujo.foreman.change.analyze", "kujo.foreman.verification.plan", "kujo.foreman.release.judge", "kujo.opencode.runledger.correlate",
             "kujo.mcp.repository.profile", "kujo.mcp.manifest.validate",
             "kujo.dispatch.runs.list", "kujo.dispatch.run.inspect", "kujo.dispatch.checkpoint.decide",
             "kujo.workcell.definition.run", "kujo.workcell.runtime.doctor",
@@ -63,9 +65,13 @@ def main():
             "kujo.opencode.starter.preview": ["kujo-opencode"],
             "kujo.opencode.starter.create": ["kujo-opencode"],
             "kujo.opencode.starter.inspect": ["kujo-opencode"],
+            "kujo.opencode.source.execute": ["kujo-opencode", "restricted Kujo runtime"],
             "kujo.opencode.source.inspect": ["kujo-opencode"],
             "kujo.opencode.source.format": ["kujo-opencode"],
             "kujo.opencode.source.preview": ["kujo-opencode"],
+            "kujo.foreman.repair.apply-bounded": ["kujo-foreman"],
+            "kujo.foreman.verification.execute": ["kujo-foreman", "Kujo static check"],
+            "kujo.foreman.change.analyze": ["kujo-foreman", "Git SHA-1 object store"],
             "kujo.foreman.verification.plan": ["kujo-foreman"],
             "kujo.foreman.release.judge": ["kujo-foreman"],
             "kujo.opencode.runledger.correlate": ["runledger"],
@@ -76,6 +82,20 @@ def main():
             "kujo.dispatch.checkpoint.decide": ["dispatch"],
             "kujo.workcell.definition.run": ["workcell", "local Docker or Podman"],
         }
+        workspace_tools = {
+            "kujo.hermes.mcp.make.execute": ["kujo-opencode", "mcp"],
+            "kujo.opencode.mcp.preview": ["kujo-opencode", "mcp"],
+            "kujo.opencode.mcp.generate": ["kujo-opencode", "mcp"],
+            "kujo.opencode.agents.smoke": ["kujo-opencode", "agents-sdk"],
+            **{f"kujo.opencode.knowledge.{operation}": ["kujo-opencode", "rag"]
+               for operation in ("preview", "index", "status", "query", "recover")},
+        }
+        workspace_tools.update({
+            f"kujo.opencode.{operation}": ["kujo-opencode", "operator-configured service"]
+            for operation in ("gateway.list", "gateway.call", "leash.status", "leash.deliver", "watchdog.read")
+        })
+        projected.update(workspace_tools)
+        locally_tested.update(workspace_tools)
         for row in [*index, *parity["abilities"]]:
             if row["kind"] == "ability" and row["id"] in projected:
                 row["kiro"] = {
@@ -85,6 +105,12 @@ def main():
                     "ide": "qualification-pending",
                     "cli": "qualification-pending",
                 }
+                if row["id"] == "kujo.foreman.verification.execute":
+                    row["kiro"]["scope"] = "Single-file static Kujo check. Project commands require Workcell."
+                if row["id"] == "kujo.foreman.repair.apply-bounded":
+                    row["kiro"]["scope"] = "Canonical documentation typo rule on a private candidate."
+                if row["id"] == "kujo.opencode.source.execute":
+                    row["kiro"]["scope"] = "Reviewed run snapshots in untrusted mode. Test snapshots require Workcell."
                 if row["id"] in locally_tested:
                     row["kiro"]["runtime_dependencies"] = locally_tested[row["id"]]
                     row["kiro"]["offline_test"] = "tests/integration.test.mjs"
