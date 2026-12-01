@@ -49,6 +49,9 @@ def main():
         projected = {entry["definition"]["id"] for entry in canonical}
         projected.update({
             "kujo.workcell.definition.validate", "kujo.workcell.definition.inspect",
+            "kujo.opencode.starter.preview", "kujo.opencode.starter.create", "kujo.opencode.starter.inspect",
+            "kujo.opencode.source.inspect", "kujo.opencode.source.format", "kujo.opencode.source.preview",
+            "kujo.foreman.verification.plan", "kujo.foreman.release.judge", "kujo.opencode.runledger.correlate",
             "kujo.mcp.repository.profile", "kujo.mcp.manifest.validate",
             "kujo.dispatch.runs.list", "kujo.dispatch.run.inspect", "kujo.dispatch.checkpoint.decide",
             "kujo.workcell.definition.run", "kujo.workcell.runtime.doctor",
@@ -57,6 +60,15 @@ def main():
             "kujo.hermes.lsp.complete.execute", "kujo.hermes.lsp.diagnostics.execute",
         })
         locally_tested = {
+            "kujo.opencode.starter.preview": ["kujo-opencode"],
+            "kujo.opencode.starter.create": ["kujo-opencode"],
+            "kujo.opencode.starter.inspect": ["kujo-opencode"],
+            "kujo.opencode.source.inspect": ["kujo-opencode"],
+            "kujo.opencode.source.format": ["kujo-opencode"],
+            "kujo.opencode.source.preview": ["kujo-opencode"],
+            "kujo.foreman.verification.plan": ["kujo-foreman"],
+            "kujo.foreman.release.judge": ["kujo-foreman"],
+            "kujo.opencode.runledger.correlate": ["runledger"],
             "kujo.mcp.repository.profile": ["mcp", "ability"],
             "kujo.mcp.manifest.validate": ["mcp", "ability"],
             "kujo.dispatch.runs.list": ["dispatch"],

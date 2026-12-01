@@ -1,3 +1,6 @@
+import { openCodeAvailable, openCodeEntries, openCodeRevision, sourceReview, starter } from './opencode-ability.mjs';
+import { foreman, foremanEntries } from './foreman.mjs';
+import { correlateRunledger, runledgerEntries, runledgerTarget } from './runledger-ability.mjs';
 import { mcpCoreAbility, mcpCoreEntries } from './mcp-core-ability.mjs';
 import { runtimeAbility, runtimeEntries } from './runtime-ability.mjs';
 import { factoryCommand, factoryEntries } from './factories.mjs';
@@ -51,6 +54,20 @@ function outputFor(receipt) {
   if (receipt.ability_id === 'kujo.mcp.manifest.validate') {
     return Object.fromEntries(['passed', 'error_count', 'checks_passed', 'checks_failed'].map(key => [key, result[key]]));
   }
+  if (receipt.ability_id === 'kujo.foreman.verification.plan') {
+    return { ok: result.ok, checks: result.checks.map(({ id, name, command, required, capability }) =>
+      ({ id, name, command, required, capability })) };
+  }
+  if (receipt.ability_id === 'kujo.foreman.release.judge') {
+    return { disposition: result.disposition, evidence_complete: result.evidence_complete,
+      required_checks: result.required_checks, blocker_count: result.blockers.length, evidence_origin: 'caller_supplied' };
+  }
+  if (receipt.ability_id.startsWith('kujo.opencode.source.')) return result;
+  if (receipt.ability_id === 'kujo.opencode.starter.preview') {
+    const { kind, digest, destination, files, creation_input } = result;
+    return { kind, digest, destination, creation_input, files: files.map(({ path, sha256 }) => ({ path, sha256 })) };
+  }
+  if (receipt.ability_id.startsWith('kujo.opencode.starter.')) return result;
   const summary = { exit_code: result.exit_code };
   const payload = result.structured;
   for (const key of ['ok', 'status', 'runtime_version', 'passed', 'failed', 'incomplete', 'verdict', 'total', 'files_changed', 'score', 'gate']) {
@@ -82,9 +99,11 @@ async function openRuntime(request) {
   const selected = 'kujo.profile.' + config.profile;
   const workcellSource = join(config.sourceRoot, 'workcell');
   const matrix = config.profile === 'full' ? JSON.parse(await boundedFile(join(root, 'manifests/abilities.json'), 1048576)) : null;
-  const workcellTools = matrix ? workcellEntries(matrix) : [];
-  const factories = config.profile === 'full' ? factoryEntries() : [];
-  const extras = [...workcellTools, ...factories, ...(matrix ? [...runtimeEntries(matrix), ...dispatchEntries(matrix), ...mcpCoreEntries(matrix)] : [])];
+  const factories = matrix ? factoryEntries() : [];
+  const extras = matrix ? [
+    ...workcellEntries(matrix), ...factories, ...runtimeEntries(matrix), ...dispatchEntries(matrix),
+    ...mcpCoreEntries(matrix), ...foremanEntries(matrix), ...runledgerEntries(matrix), ...openCodeEntries(matrix),
+  ] : [];
   if (extras.length) {
     const profile = catalog.profiles.find(item => item.id === selected);
     profile.ability_ids = [...profile.ability_ids, ...extras.map(item => item.definition.id)];
@@ -94,6 +113,7 @@ async function openRuntime(request) {
   const sources = {};
   const rows = [];
   const unavailable = [];
+  const canUseOpenCode = matrix && await openCodeAvailable(join(config.sourceRoot, 'kujo-opencode'));
   for (const item of profileAbilities(catalog, selected)) {
     if (!item.source) { rows.push(item); continue; }
     const entry = catalog.sources.find(source => source.id === item.source);
@@ -101,7 +121,8 @@ async function openRuntime(request) {
     const path = join(config.sourceRoot, entry.id);
     const secondary = item.adapter === 'mcp_core' ? join(config.sourceRoot, 'ability', 'ability.kujo') : null;
     if (await realpath(path).catch(() => null) !== path || !(await stat(path)).isDirectory() ||
-        secondary && await realpath(secondary).catch(() => null) !== secondary) {
+        (secondary && await realpath(secondary).catch(() => null) !== secondary) ||
+        (item.adapter === 'opencode_review' && !canUseOpenCode)) {
       unavailable.push({ id: item.definition.id, source: entry.id });
       continue;
     }
@@ -138,6 +159,31 @@ async function openRuntime(request) {
     canonicalHandlers.mcp_core = (input, context) => mcpCoreAbility(sources.mcp.path, join(config.sourceRoot, 'ability'),
       runtime, workspace.path, input, context);
   }
+  if (sources['kujo-foreman']) {
+    const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
+    canonicalHandlers.foreman = async (input, context) => {
+      const normalized = input.repository === undefined ? input
+        : { repository: await paths.safeExistingDirectory(workspace.path, input.repository) };
+      return foreman(sources['kujo-foreman'].path, runtime, normalized, context);
+    };
+  }
+  if (sources.runledger) {
+    const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
+    canonicalHandlers.runledger_correlate = async (input, context) => {
+      const cwd = await paths.safeExistingDirectory(workspace.path, input.path);
+      return correlateRunledger(sources.runledger.path, runtime, cwd, input, { ...context, paths });
+    };
+  }
+  if (sources['kujo-opencode']) {
+    canonicalHandlers.opencode_review = async (input, context) => {
+      const source = sources['kujo-opencode'].path;
+      if (!await openCodeAvailable(source)) throw new Error('Use the reviewed Kujo OpenCode source at ' + openCodeRevision);
+      if (context.definition.id.startsWith('kujo.opencode.starter.')) {
+        return starter(source, config.sourceRoot, runtime, workspace.path, input, context);
+      }
+      return sourceReview(source, runtime, workspace.path, input, context);
+    };
+  }
   canonicalHandlers.runtime = (input, context) => runtimeAbility(runtime, workspace.path, input, context);
   canonicalHandlers.factory = (input, context) => {
     const operation = factories.find(item => item.definition.id === context.definition.id);
@@ -167,6 +213,10 @@ async function plan(request, runtime, envelope, item) {
     const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
     const current = await dispatchRunState(paths, base, input);
     evidence.dispatch_state = digest(current.bytes);
+  }
+  if (id === 'kujo.opencode.runledger.correlate') {
+    const paths = await loadAdapter(config.adapter, 'lib/paths.mjs');
+    evidence.runledger_record = (await runledgerTarget(paths, base, input)).checksum;
   }
   const definitionDigest = runtime.canonicalDigest(item.definition);
   const description = {

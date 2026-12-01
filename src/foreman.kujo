@@ -1,0 +1,10 @@
+from src.engine import plan_verification
+from src.judge import decide
+
+request := parse_json(read_stdin(32768))
+input := request["input"]
+if request["id"] == "kujo.foreman.verification.plan" {
+    print(to_json(plan_verification(input["repository"])))
+} else {
+    print(to_json(decide(input["run"])))
+}
