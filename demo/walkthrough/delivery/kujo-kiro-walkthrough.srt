@@ -1,29 +1,29 @@
 1
-00:00:04,520 --> 00:00:08,360
+00:00:04,520 --> 00:00:08,600
 Install Kujo Kiro from the checkout, point
 it at your project, and
 
 2
-00:00:08,520 --> 00:00:12,680
+00:00:08,760 --> 00:00:13,080
 open Kiro from that workspace. The Kiro
 command line lists the Kujo
 
 3
-00:00:12,760 --> 00:00:13,480
+00:00:13,160 --> 00:00:13,880
 server.
 
 4
-00:00:16,520 --> 00:00:19,800
+00:00:16,520 --> 00:00:19,880
 Here is a Kiro spec with an acceptance
 criterion for the published
 
 5
-00:00:19,880 --> 00:00:24,440
+00:00:19,960 --> 00:00:24,600
 price. A design decision and a completed
 task both link to criterion
 
 6
-00:00:24,520 --> 00:00:29,480
+00:00:24,680 --> 00:00:29,480
 one point one. Kujo still reports the
 implementation as unverified.
 
@@ -33,12 +33,12 @@ From Kiro, call Kujo Spec Verify on
 pricing. Kujo Eval compares the
 
 8
-00:00:36,800 --> 00:00:40,880
+00:00:36,800 --> 00:00:40,800
 file with the approved digest. Then call
 Kujo Evidence with the
 
 9
-00:00:41,120 --> 00:00:45,520
+00:00:41,040 --> 00:00:45,440
 returned receipt ID. The result from Kiro
 matches the local receipt.
 
@@ -68,7 +68,7 @@ For a second look, the Kiro commander
 delegates to the named Kujo code
 
 15
-00:01:11,760 --> 00:01:15,440
+00:01:11,840 --> 00:01:15,440
 reviewer. Kiro asks for permission to
 delegate and to read the
 
@@ -78,7 +78,7 @@ evidence. The reviewer retrieves the same
 receipt for criterion one
 
 17
-00:01:19,520 --> 00:01:20,240
+00:01:19,440 --> 00:01:20,320
 point one.
 
 18

@@ -11,7 +11,7 @@ import urllib.request
 
 MODEL = "eleven_v4"
 VOICE_ID = "eXpIbVcVbLo8ZJQDlDnl"
-KIRO_IPA = "/ˈkɪɹoʊ/"
+KIRO_SPOKEN = "Keer-oh"
 CACHE = Path("assets/narration")
 CACHE.mkdir(exist_ok=True)
 key = os.environ.get("ELEVENLABS_API_KEY")
@@ -35,7 +35,7 @@ def caption_alignment(alignment):
     text = "".join(alignment["characters"])
     starts = alignment["character_start_times_seconds"]
     ends = alignment["character_end_times_seconds"]
-    for match in reversed(list(re.finditer(re.escape(KIRO_IPA), text))):
+    for match in reversed(list(re.finditer(re.escape(KIRO_SPOKEN), text))):
         first, last = match.span()
         start, end = starts[first], ends[last - 1]
         boundaries = [start + (end - start) * i / 4 for i in range(5)]
@@ -57,7 +57,7 @@ def main():
         audio_path = CACHE / f"{cue}.mp3"
         receipt = CACHE / f"{cue}.json"
         pending = CACHE / f"{cue}.pending"
-        narration = re.sub(r"\bKiro\b", KIRO_IPA, scene["voice"])
+        narration = re.sub(r"\bKiro\b", KIRO_SPOKEN, scene["voice"])
         payload = json.dumps({
             "text": narration, "model_id": MODEL,
             "voice_settings": {"stability": 0.5, "similarity_boost": 0.75},
@@ -84,7 +84,7 @@ def main():
             "provider": "ElevenLabs", "model": MODEL, "voice": "Siren", "voice_id": VOICE_ID,
             "commercial_tier_verified": True, "request_sha256": signature,
             "audio_sha256": hashlib.sha256(audio).hexdigest(), "alignment": alignment,
-            **({"pronunciation": {"Kiro": KIRO_IPA}} if narration != scene["voice"] else {}),
+            **({"pronunciation": {"Kiro": KIRO_SPOKEN}} if narration != scene["voice"] else {}),
         }, separators=(",", ":")) + "\n")
         pending.unlink()
         print(f"{cue}: Eleven v4 take received", flush=True)

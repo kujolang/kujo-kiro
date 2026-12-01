@@ -41,7 +41,7 @@ npx hyperframes@0.10.2 render . --fps 24 --quality looks \
 python3 scripts/package.py /tmp/kujo-kiro-picture.mp4
 ```
 
-The film uses Siren on ElevenLabs Eleven v4, the same voice as the Kujo Hermes walkthrough. The original Kujo ambient score plays throughout, with space for narration and CMD sound effects on the chapter cuts. Captions use the timestamps supplied with the voice takes. The voice script gives Kiro an inline phonetic cue for “KEER-oh,” rhyming with “hero.” Captions retain the spelling Kiro. [Kiro’s pronunciation](https://kiro.dev/about/) · [ElevenLabs pronunciation guidance](https://elevenlabs.io/blog/pronunciation-dictionary-guide)
+The film uses Siren on ElevenLabs Eleven v4, the same voice as the Kujo Hermes walkthrough. The original Kujo ambient score plays throughout, with space for narration and CMD sound effects on the chapter cuts. Captions use the timestamps supplied with the voice takes. The speech script spells the name “Keer-oh,” rhyming with “hero.” Captions retain the spelling Kiro. [Kiro’s pronunciation](https://kiro.dev/about/) · [ElevenLabs pronunciation guidance](https://elevenlabs.io/blog/pronunciation-dictionary-guide)
 
 Remix the saved takes with `python3 scripts/audio.py`. To generate a new take after changing the script, run `python3 scripts/generate-voice.py` with a commercial ElevenLabs account. The generator uses `ELEVENLABS_API_KEY` or the configured VideoOps Keychain item. It caches audio and timestamps by request and content hash. The film uses the Kujo and Kiro marks to identify the two products. [Asset sources](evidence/assets.json) · [ElevenLabs model documentation](https://elevenlabs.io/docs/overview/models)
 
