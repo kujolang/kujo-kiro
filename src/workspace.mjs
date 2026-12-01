@@ -57,6 +57,34 @@ async function specReceipts(directory, spec, workspace, signal, names) {
   return latest;
 }
 
+async function evaluateChecks(runtime, checks, options) {
+  const paths = new Map();
+  for (const check of checks) {
+    const path = check.params.path;
+    if (!paths.has(path)) paths.set(path, []);
+    paths.get(path).push(check);
+  }
+  const lanes = Math.min(4, Math.ceil(paths.size / 6));
+  if (lanes <= 1) return worker(runtime, 'evaluate.kujo', checks, options);
+
+  const batches = Array.from({ length: lanes }, () => []);
+  let cursor = 0;
+  for (const samePath of paths.values()) {
+    batches[cursor % lanes].push(...samePath);
+    cursor++;
+  }
+  const cancelled = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, cancelled.signal]) : cancelled.signal;
+  const pending = batches.map(batch => worker(runtime, 'evaluate.kujo', batch, { ...options, signal }));
+  try {
+    return Object.assign({}, ...await Promise.all(pending));
+  } catch (error) {
+    cancelled.abort();
+    await Promise.allSettled(pending);
+    throw error;
+  }
+}
+
 function classify(row, available) {
   const fresh = available?.fingerprint === row.fingerprint;
   const relevant = fresh ? available.results : {};
@@ -156,6 +184,19 @@ export function service(bindingPath) {
       evaluator: [version, runtimeVersion, evalRevision],
       bindings: Object.hasOwn(config.bindings, input.spec) ? config.bindings[input.spec] : {} };
     const translate = () => worker(config.runtime, 'spec.kujo', request, runtime);
+    if (operation === 'status') {
+      const [projected, stored] = await Promise.allSettled([
+        translate(), specReceipts(directory, input.spec, workspaceId, signal),
+      ]);
+      if (projected.status === 'rejected') throw projected.reason;
+      const spec = projected.value;
+      if (!spec.ok) return spec;
+      if (stored.status === 'rejected') throw stored.reason;
+      return { ok: true, spec: spec.spec, sources: spec.sources, source_fingerprint: spec.source_fingerprint,
+        unknown_bindings: spec.unknown_bindings, stale_bindings: spec.stale_bindings,
+        requirements: spec.requirements.filter(row => !input.requirement || row.id === input.requirement)
+          .map(row => classify(row, stored.value.get(row.id))) };
+    }
     const spec = await translate();
     if (!spec.ok) return spec;
     if (operation === 'factory-draft') {
@@ -166,13 +207,6 @@ export function service(bindingPath) {
       return spec.kujo_spec || failure('manual_translation_required', 'Spec export requires unambiguous numbered criteria for each requirement.');
     }
     if (operation === 'contract') return { ok: true, spec: spec.spec, eval: spec.eval, unknown_bindings: spec.unknown_bindings, stale_bindings: spec.stale_bindings };
-    if (operation === 'status') {
-      const latest = await specReceipts(directory, spec.spec, workspaceId, signal);
-      return { ok: true, spec: spec.spec, sources: spec.sources, source_fingerprint: spec.source_fingerprint,
-        unknown_bindings: spec.unknown_bindings, stale_bindings: spec.stale_bindings,
-        requirements: spec.requirements.filter(row => !input.requirement || row.id === input.requirement)
-          .map(row => classify(row, latest.get(row.id))) };
-    }
     if (operation !== 'verify') throw new Error('Unsupported operation.');
     if (!config.eval) return failure('eval_missing', 'Configure the pinned canonical Eval sources in operator setup.');
     const lock = join(config.state, 'verify.lock');
@@ -195,7 +229,7 @@ export function service(bindingPath) {
         return failure('evidence_limit', 'Archive existing receipts outside the active evidence directory before retrying.');
       }
       await checkEval(config.eval);
-      const results = await worker(config.runtime, 'evaluate.kujo', checks, { ...runtime, moduleRoot: config.eval });
+      const results = await evaluateChecks(config.runtime, checks, { ...runtime, moduleRoot: config.eval });
       const current = await worker(config.runtime, 'spec.kujo', {
         input: { spec: spec.spec },
         recheck: { source_fingerprint: spec.source_fingerprint, paths: Object.keys(spec.observed) },

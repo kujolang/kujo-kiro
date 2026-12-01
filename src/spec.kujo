@@ -8,22 +8,10 @@ func markdown(path, optional) {
     return read_file_beneath(".", path, 65536)
 }
 
-func unfenced(source) {
-    rows := []
-    fence := ""
-    for line in split(replace(source, "\r\n", "\n"), "\n") {
-        value := trim(line)
-        if starts_with(value, "```") || starts_with(value, "~~~") {
-            marker := regex_find_all(value, "^(`{3,}|~{3,})")
-            if fence == "" { fence = marker[0] }
-            else if starts_with(value, fence) && regex_match(value, "^(`+|~+)$") { fence = "" }
-            rows = push(rows, "")
-        } else {
-            if fence == "" { rows = push(rows, line) }
-            else { rows = push(rows, "") }
-        }
-    }
-    return rows
+func fence_after(value, fence) {
+    if fence == "" { return regex_find_all(value, "^(`{3,}|~{3,})")[0] }
+    if starts_with(value, fence) && regex_match(value, "^(`+|~+)$") { return "" }
+    return fence
 }
 
 func references(line) {
@@ -41,9 +29,15 @@ func related_links(source, tasks) {
     result := {}
     item := {}
     number := 0
-    for line in unfenced(source) {
+    fence := ""
+    for line in split(source, "\n") {
         number = number + 1
         value := trim(line)
+        if starts_with(value, "```") || starts_with(value, "~~~") {
+            fence = fence_after(value, fence)
+            continue
+        }
+        if fence != "" { continue }
         if tasks && (starts_with(value, "- [") || starts_with(value, "* [")) && regex_match(value, "^[-*] \\[([ xX-])\\] [0-9]+(\\.[0-9]+)*[. ]") {
             item = {"id": regex_find_all(value, "[0-9]+(\\.[0-9]+)*")[0],
                 "line": number, "checked": regex_match(value, "^[-*] \\[([xX])\\]")}
@@ -74,18 +68,29 @@ func requirements(source) {
     number := 0
     raw := split(source, "\n")
     preamble := []
-    for line in unfenced(source) {
+    fence := ""
+    for line in raw {
         number = number + 1
         value := trim(line)
+        if starts_with(value, "```") || starts_with(value, "~~~") {
+            fence = fence_after(value, fence)
+            value = ""
+        } else if fence != "" {
+            value = ""
+        }
         if starts_with(value, "#") && regex_match(value, "^#{1,6} +Requirement +[0-9]+([ :.-]|$)") {
-            if len(current) > 0 { rows = push(rows, current) }
+            if len(current) > 0 {
+                current["body"] = slice(raw, current["line"], number - 1)
+                rows = push(rows, current)
+            } else {
+                preamble = slice(raw, 0, number - 1)
+            }
             id := regex_find_all(value, "[0-9]+")[0]
             if has_key(ids, id) { return failure("duplicate_requirement", "Duplicate requirement identifier.") }
             ids[id] = true
             current = {"id": id, "heading": value, "line": number, "body": [], "criteria": []}
             in_criteria = false
         } else if len(current) > 0 {
-            current["body"] = push(current["body"], raw[number - 1])
             if contains(value, "Acceptance Criteria") && regex_match(value, "^(#{1,6} +|[*_]+)Acceptance Criteria([*_: ]*)$") {
                 in_criteria = true
             } else if starts_with(value, "#") && regex_match(value, "^#{1,6} +") {
@@ -95,14 +100,15 @@ func requirements(source) {
                 if has_key(ids, id) { return failure("duplicate_criterion", "Duplicate acceptance criterion identifier.") }
                 ids[id] = true
                 current["criteria"] = push(current["criteria"], {"id": id, "line": number, "text": value, "verification": "needs_binding"})
-            } else if in_criteria && trim(raw[number - 1]) != "" {
+            } else if in_criteria && trim(line) != "" {
                 current["ambiguous_criteria"] = true
             }
-        } else {
-            preamble = push(preamble, raw[number - 1])
         }
     }
-    if len(current) > 0 { rows = push(rows, current) }
+    if len(current) > 0 {
+        current["body"] = slice(raw, current["line"], len(raw))
+        rows = push(rows, current)
+    }
     if len(rows) == 0 { return failure("unsupported_spec", "No numbered Requirement headings were found. Review the source manually.") }
     if len(rows) > 40 { return failure("spec_limit", "A maximum of 40 requirements is supported per spec.") }
     return {"ok": true, "rows": rows, "ids": ids, "preamble": preamble}

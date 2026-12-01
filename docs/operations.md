@@ -45,9 +45,9 @@ Enable an operator-selected Ability profile to add execution through the pinned 
 
 ## Discovery and performance
 
-The stdio session keeps up to 16 successful catalog replies, each at most 16 KiB. It discards them when the installed catalog, its worker, or the runtime changes. Ability availability and approvals are checked against current local state. Spec status rereads and checksums the retained receipts in bounded batches.
+The stdio session keeps up to 16 successful catalog replies, each at most 16 KiB. It discards them when the installed catalog, its worker, or the runtime changes. Ability availability and approvals are checked against current local state. Spec status overlaps translation with rereading and checksumming retained receipts in bounded batches. Both operations finish before status returns, and specification errors take precedence.
 
-Run `node scripts/performance.mjs /absolute/checkout /absolute/kujo /absolute/eval /absolute/sources` to repeat the offline workloads using the full profile. The harness makes a disposable workspace and uses no model provider. [Performance audit](audits/repository-performance.md)
+Run `node scripts/performance.mjs /absolute/checkout /absolute/kujo /absolute/eval /absolute/sources` to repeat the offline workloads using the full profile. The harness makes a disposable workspace and uses no model provider. [Initial performance audit](audits/repository-performance.md) · [Follow-up benchmarks](audits/repository-performance-followup.md)
 
 ## Removal and troubleshooting
 

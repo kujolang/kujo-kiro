@@ -92,6 +92,53 @@ test('shared Eval inputs keep distinct criterion outcomes and receipt entries', 
   assert.ok(receipt.record.checks.every(check => check.observed_sha256 === price.expected));
 });
 
+test('distinct verification batches preserve criterion order and mixed outcomes', async t => {
+  const ctx = await fixture(t);
+  const file = join(ctx.workspace, nativeSpec, 'requirements.md');
+  await writeFile(file, '### Requirement 1: Review results\n\n**Acceptance Criteria**\n\n' +
+    Array.from({ length: 10 }, (_, index) => `${index + 1}. Check artifact.\n`).join(''));
+  const entries = {};
+  for (let index = 1; index <= 10; index++) {
+    const path = 'output/part-' + (index === 10 ? 1 : index) + '.txt';
+    if (index < 9) await writeFile(join(ctx.workspace, path), 'USD 60\n');
+    entries['1.' + index] = { ...price, path, expected: index === 10 ? digest('USD 75\n') : price.expected };
+  }
+  await bind(ctx, entries);
+  const { record } = ctx.execute('verify');
+  assert.deepEqual(record.checks.map(check => check.id), Object.keys(entries));
+  assert.deepEqual(record.requirements[0].results, {
+    '1.1': 'passed', '1.2': 'passed', '1.3': 'passed', '1.4': 'passed', '1.5': 'passed',
+    '1.6': 'passed', '1.7': 'passed', '1.8': 'passed', '1.9': 'blocked', '1.10': 'failed',
+  });
+});
+
+test('a failed Eval batch leaves no partial receipt and can be retried', async t => {
+  const ctx = await fixture(t);
+  await writeFile(join(ctx.workspace, nativeSpec, 'requirements.md'),
+    '### Requirement 1: Review results\n\n**Acceptance Criteria**\n\n' +
+    Array.from({ length: 8 }, (_, index) => `${index + 1}. Check artifact.\n`).join(''));
+  const entries = {};
+  for (let index = 1; index <= 8; index++) {
+    const path = 'output/fail-' + index + '.txt';
+    await writeFile(join(ctx.workspace, path), 'USD 60\n');
+    entries['1.' + index] = { ...price, path };
+  }
+  await bind(ctx, entries);
+  const launcher = join(ctx.state, 'eval-fixture.mjs');
+  await writeFile(launcher, '#!' + process.execPath + '\n' +
+    'import { spawnSync } from "node:child_process";\n' +
+    'import { readFileSync } from "node:fs";\n' +
+    'const args = process.argv.slice(2); const input = readFileSync(0);\n' +
+    'if (args.some(arg => arg.endsWith("/evaluate.kujo")) && JSON.parse(input).some(check => check.name === "1.1")) process.exit(1);\n' +
+    'const result = spawnSync(' + JSON.stringify(kujo) + ', args, { input, stdio: ["pipe", "inherit", "inherit"] });\n' +
+    'process.exitCode = result.status ?? 1;\n', { mode: 0o700 });
+  assert.equal(ctx.install('--kujo', launcher).status, 0);
+  assert.equal(ctx.execute('verify').message, 'Kujo worker failed.');
+  assert.deepEqual(await readdir(ctx.evidence), []);
+  assert.equal(ctx.install('--kujo', kujo).status, 0);
+  assert.equal(ctx.execute('verify').record.checks.length, 8);
+});
+
 test('the final observation refuses to publish after a spec or artifact changes during verification', async t => {
   const ctx = await fixture(t);
   await bind(ctx, { '1.1': price });
@@ -455,6 +502,7 @@ test('status reads older receipt batches and fails closed on tampering', async t
     }), { mode: 0o600 });
   }
   assert.equal(ctx.execute('status').message, 'Evidence digest mismatch.');
+  assert.equal(ctx.execute('status', ['--spec', 'missing']).code, 'spec_read_failed');
 });
 
 test('inventory accounts for every historical Hermes ID and canonical variants', async () => {
