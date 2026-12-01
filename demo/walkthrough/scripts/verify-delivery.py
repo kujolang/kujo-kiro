@@ -26,6 +26,14 @@ sp.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", video, "-map", "0:
 
 for asset in json.loads(Path("evidence/assets.json").read_text()):
     assert hashlib.sha256((Path("assets") / asset["file"]).read_bytes()).hexdigest() == asset["sha256"]
+for scene in chapters:
+    if not scene["voice"]:
+        continue
+    take = Path("assets/narration") / scene["chapter"]
+    record = json.loads(take.with_suffix(".json").read_text())
+    assert (record["provider"], record["model"], record["voice"]) == ("ElevenLabs", "eleven_v4", "Siren")
+    assert record["commercial_tier_verified"]
+    assert hashlib.sha256(take.with_suffix(".mp3").read_bytes()).hexdigest() == record["audio_sha256"]
 pricing = json.loads(Path("evidence/pricing-demo-run.json").read_text())
 assert [receipt["record"]["requirements"][0]["results"]["1.1"] for receipt in pricing["receipts"]] == ["passed", "failed", "passed"]
 evidence = json.loads(Path("evidence/walkthrough.json").read_text())

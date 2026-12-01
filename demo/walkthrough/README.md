@@ -41,7 +41,9 @@ npx hyperframes@0.10.2 render . --fps 24 --quality looks \
 python3 scripts/package.py /tmp/kujo-kiro-picture.mp4
 ```
 
-The render uses the checked-in mix. To regenerate narration and captions on macOS, run `python3 scripts/audio.py` with the Ava Premium system voice installed. The film uses the Kujo and Kiro marks to identify the two products. See [asset sources](evidence/assets.json).
+The film uses Siren on ElevenLabs Eleven v4, the same voice as the Kujo Hermes walkthrough. The original Kujo ambient score plays throughout, with space for narration and CMD sound effects on the chapter cuts. Captions use the timestamps supplied with the voice takes.
+
+Remix the saved takes with `python3 scripts/audio.py`. To generate a new take after changing the script, run `python3 scripts/generate-voice.py` with a commercial ElevenLabs account. The generator uses `ELEVENLABS_API_KEY` or the configured VideoOps Keychain item. It caches audio and timestamps by request and content hash. The film uses the Kujo and Kiro marks to identify the two products. [Asset sources](evidence/assets.json) · [ElevenLabs model documentation](https://elevenlabs.io/docs/overview/models)
 
 If the HyperFrames free-space preflight blocks rendering, run the low-disk renderer. It uses Puppeteer Core 25.19.0 and a local copy of Google Chrome. It renders each editable scene, caches still frames in memory, and streams the picture directly to FFmpeg.
 

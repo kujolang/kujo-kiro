@@ -4,3 +4,6 @@ __pycache__/
 assets/render-pad.m4a
 evidence/*.log
 evidence/*-contact.jpg
+
+assets/narration/*.pending
+assets/master-new.m4a

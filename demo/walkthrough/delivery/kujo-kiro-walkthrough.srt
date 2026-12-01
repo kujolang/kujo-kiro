@@ -1,106 +1,110 @@
 1
-00:00:04,700 --> 00:00:09,042
+00:00:04,520 --> 00:00:08,440
 Install Kujo Kiro from the checkout, point
-it at your project, and open
+it at your project, and
 
 2
-00:00:09,042 --> 00:00:13,323
-Kiro from that workspace. The Kiro command
-line lists the Kujo server.
+00:00:08,600 --> 00:00:12,920
+open Kiro from that workspace. The Kiro
+command line lists the Kujo
 
 3
-00:00:16,700 --> 00:00:20,694
+00:00:13,000 --> 00:00:13,720
+server.
+
+4
+00:00:16,520 --> 00:00:19,880
 Here is a Kiro spec with an acceptance
 criterion for the published
 
-4
-00:00:20,694 --> 00:00:24,809
+5
+00:00:19,960 --> 00:00:24,600
 price. A design decision and a completed
 task both link to criterion
 
-5
-00:00:24,809 --> 00:00:28,863
+6
+00:00:24,680 --> 00:00:29,640
 one point one. Kujo still reports the
 implementation as unverified.
 
-6
-00:00:31,700 --> 00:00:35,818
+7
+00:00:31,520 --> 00:00:36,840
 From Kiro, call Kujo Spec Verify on
 pricing. Kujo Eval compares the
 
-7
-00:00:35,818 --> 00:00:39,690
+8
+00:00:36,880 --> 00:00:40,840
 file with the approved digest. Then call
 Kujo Evidence with the
 
-8
-00:00:39,690 --> 00:00:43,869
+9
+00:00:40,880 --> 00:00:45,440
 returned receipt ID. The result from Kiro
 matches the local receipt.
 
-9
-00:00:48,700 --> 00:00:52,679
+10
+00:00:48,520 --> 00:00:52,600
 Now change the artifact. The old receipt
 stays on disk, but the
 
-10
-00:00:52,679 --> 00:00:56,594
+11
+00:00:52,680 --> 00:00:57,000
 evidence becomes stale. Rerun the check and
 it fails. Edit the
 
-11
-00:00:56,594 --> 00:01:00,952
+12
+00:00:57,080 --> 00:01:01,480
 criterion and the old result stays stale.
 Restore the approved output
 
-12
-00:01:00,952 --> 00:01:04,299
+13
+00:01:01,560 --> 00:01:04,600
 and run the check again to get a new
 passing receipt.
 
-13
-00:01:07,700 --> 00:01:12,058
+14
+00:01:07,520 --> 00:01:11,680
 For a second look, the Kiro commander
 delegates to the named Kujo code
 
-14
-00:01:12,058 --> 00:01:15,917
+15
+00:01:11,840 --> 00:01:15,360
 reviewer. Kiro asks for permission to
 delegate and to read the
 
-15
-00:01:15,917 --> 00:01:20,088
+16
+00:01:15,440 --> 00:01:19,280
 evidence. The reviewer retrieves the same
 receipt for criterion one
 
-16
-00:01:20,088 --> 00:01:20,711
+17
+00:01:19,360 --> 00:01:20,160
 point one.
 
-17
-00:01:22,700 --> 00:01:26,933
+18
+00:01:22,520 --> 00:01:26,200
 Workcell verified twelve manifest files in
 a Docker container with
 
-18
-00:01:26,933 --> 00:01:31,038
+19
+00:01:26,280 --> 00:01:30,440
 networking off. A Web Ops fixture verified
 its package with zero
 
-19
-00:01:31,038 --> 00:01:33,540
+20
+00:01:30,520 --> 00:01:32,920
 provider calls and stopped at approval.
 
-20
-00:01:36,700 --> 00:01:40,926
+21
+00:01:36,520 --> 00:01:40,680
 Before a release, ShipCheck reports the
 gate and its warnings. The
 
-21
-00:01:40,926 --> 00:01:45,089
+22
+00:01:40,760 --> 00:01:44,760
 spec, verification status, and receipts
 give you a record you can
 
-22
-00:01:45,089 --> 00:01:45,729
+23
+00:01:44,960 --> 00:01:45,720
 return to.
