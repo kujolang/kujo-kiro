@@ -1,20 +1,20 @@
 # Kujo Kiro
 
-[![Version](https://img.shields.io/badge/version-0.1.0-black)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.0-black)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![built with Kujo](https://img.shields.io/badge/built%20with-Kujo-white.svg)](https://github.com/kujolang/kujo)
-[![Status](https://img.shields.io/badge/status-release%20candidate-black)](docs/delivery.md)
+[![Status](https://img.shields.io/badge/Kiro%20CLI-verified-black)](docs/integration-status.md)
 
 Run local acceptance checks for [Kiro](https://kiro.dev/) specifications. Kujo links numbered requirements to design decisions and tasks, records what each approved check found, and flags stale evidence when the spec or checked artifact changes.
 
-**Release candidate.** Signed-in Kiro CLI 3.8.0 verified a specification and retrieved its receipt. Live MCP testing in Kiro IDE remains open. [Integration status](docs/integration-status.md)
+**Kiro CLI release.** A signed-in Kiro CLI 3.8.0 session verified a specification and retrieved its receipt. Live MCP discovery and native hooks in the Kiro IDE still need qualification. [Integration status](docs/integration-status.md)
 
 ## Install
 
-Use Node.js 22 or newer and [Kujo 1.10.0](https://github.com/kujolang/kujo/releases/tag/v1.10.0). Clone this repository to a stable location outside the project you want Kiro to open.
+Use Node.js 22 or newer and [Kujo 1.10.0](https://github.com/kujolang/kujo/releases/tag/v1.10.0). Extract the checksum-verified GitHub release archive or clone the tag to a stable location outside the project you want Kiro to open. [GitHub releases](https://github.com/kujolang/kujo-kiro/releases)
 
 ```sh
-git clone git@github.com:kujolang/kujo-kiro.git
+git clone --branch v0.2.0 --single-branch git@github.com:kujolang/kujo-kiro.git
 cd kujo-kiro
 ./bin/kujo-kiro install --workspace /absolute/path/to/project --kujo "$(command -v kujo)"
 ```
