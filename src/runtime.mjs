@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export const version = '0.2.0';
-export const runtimeVersion = '1.10.0';
+export const runtimeVersion = '1.11.0';
 export const evalRevision = 'aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2';
 export const hex = /^[a-f0-9]{64}$/;
 export const slug = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;

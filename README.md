@@ -11,7 +11,7 @@ Run local acceptance checks for [Kiro](https://kiro.dev/) specifications. Kujo l
 
 ## Install
 
-Use Node.js 22 or newer and [Kujo 1.10.0](https://github.com/kujolang/kujo/releases/tag/v1.10.0). Extract the checksum-verified GitHub release archive or clone the tag to a stable location outside the project you want Kiro to open. [GitHub releases](https://github.com/kujolang/kujo-kiro/releases)
+Use Node.js 22 or newer and [Kujo 1.11.0](https://github.com/kujolang/kujo/releases/tag/v1.11.0). Extract the checksum-verified GitHub release archive or clone the tag to a stable location outside the project you want Kiro to open. [GitHub releases](https://github.com/kujolang/kujo-kiro/releases)
 
 ```sh
 git clone --branch v0.2.0 --single-branch git@github.com:kujolang/kujo-kiro.git

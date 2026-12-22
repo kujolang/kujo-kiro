@@ -350,7 +350,7 @@ test('configuration lock serializes final verification publication', async t => 
 test('hot service checks a runtime again after its binary changes', async t => {
   const ctx = await fixture(t);
   const path = join(ctx.state, 'kujo-wrapper');
-  await writeFile(path, '#!/bin/sh\nprintf "%s\\n" "kujo 1.10.0"\n', { mode: 0o700 });
+  await writeFile(path, '#!/bin/sh\nprintf "%s\\n" "kujo 1.11.0"\n', { mode: 0o700 });
   assert.equal(ctx.install('--kujo', path).status, 0);
   const { service } = await import('../src/workspace.mjs');
   const call = service(ctx.binding);
@@ -358,7 +358,7 @@ test('hot service checks a runtime again after its binary changes', async t => {
   const replacement = join(ctx.state, 'replacement');
   await writeFile(replacement, '#!/bin/sh\nprintf "%s\\n" "kujo 0.0.0"\n', { mode: 0o700 });
   await rename(replacement, path);
-  await assert.rejects(call('doctor', {}), /Install Kujo 1.10.0/);
+  await assert.rejects(call('doctor', {}), /Install Kujo 1.11.0/);
 });
 
 test('bounded file reads do not retain the configured limit for small files', async t => {
@@ -622,7 +622,7 @@ test('canonical Ability profiles enforce approval and call canonical Dispatch, W
   }
   assert.equal(ctx.install('--workcell-docker-socket', join(ctx.workspace, 'workcell.json')).status, 1);
   const runtime = await invoke('execute', call('kujo.runtime.version.inspect', {}));
-  assert.equal(runtime.result.runtime_version, '1.10.0');
+  assert.equal(runtime.result.runtime_version, '1.11.0');
   await writeFile(join(ctx.workspace, 'pricing.kujo'), 'print(60)\n');
   const checked = await invoke('execute', call('kujo.runtime.source.check', { file: 'pricing.kujo' }));
   assert.equal(checked.ok, true, JSON.stringify(checked));
@@ -1159,7 +1159,7 @@ test('Ability cancellation reaches the runtime worker and preserves a cancelled 
   await mkdir(terminalMailbox);
   const launcher = join(ctx.state, 'runtime-fixture');
   await writeFile(launcher, '#!/bin/sh\n' +
-    'if [ "$1" = --version ]; then echo "kujo 1.10.0"; exit 0; fi\n' +
+    'if [ "$1" = --version ]; then echo "kujo 1.11.0"; exit 0; fi\n' +
     'case "$*" in *terminal.kujo) marker="' + join(terminalMailbox, 'started') + '";; ' +
     '*) marker="' + join(mailbox, 'started') + '";; esac\n' +
     ': > "$marker"\nexec /bin/sleep 60\n', { mode: 0o700 });

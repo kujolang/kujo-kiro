@@ -1,6 +1,6 @@
 # Development and release
 
-Use Node.js 22 or newer, Python 3.10 or newer for the inventory refresh, and the Kujo 1.10.0 runtime. No npm dependencies are needed. Use the committed canonical Eval revision documented in [operations](operations.md).
+Use Node.js 22 or newer, Python 3.10 or newer for the inventory refresh, and the Kujo 1.11.0 runtime. No npm dependencies are needed. Use the committed canonical Eval revision documented in [operations](operations.md).
 
 ```sh
 KUJO_BIN="$(command -v kujo)" KUJO_EVAL=/absolute/eval npm test

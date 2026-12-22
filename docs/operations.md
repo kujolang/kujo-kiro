@@ -11,7 +11,7 @@ Workspace settings and native tools are [documented by Kiro](https://kiro.dev/do
 | Option | Function |
 | --- | --- |
 | `--workspace PATH` | Operator-selected local checkout, using physical directory identity. |
-| `--kujo PATH` | Trusted Kujo 1.10.0 executable. Required on first install. |
+| `--kujo PATH` | Trusted Kujo 1.11.0 executable. Required on first install. |
 | `--eval PATH` | Checkout of canonical Eval revision `aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2`. Both imported source files are checksum verified. |
 | `--policy PATH` | Owner-only JSON file outside the workspace with reviewed criterion bindings. Each application replaces the workspace's private binding map. Use an empty JSON object to clear verification bindings. |
 | `--state-directory PATH` | Existing operator-owned mode-0700 directory outside the workspace. Default state is `~/.kujo-kiro/`. Use the same override for install and uninstall. |
