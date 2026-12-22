@@ -17,8 +17,8 @@ jobs:
         run: |
           set -euo pipefail
           scratch="$(mktemp -d)"
-          curl --fail --silent --show-error --location https://github.com/kujolang/kujo/releases/download/v1.10.0/kujo-v1.10.0-linux-x64.tar.gz -o "$scratch/kujo.tar.gz"
-          printf 'a2ad3ebb599ef860281f3b30fa229586c2131b1cdd3bffba636ae8cb256b967a  %s\n' "$scratch/kujo.tar.gz" | sha256sum --check
+          curl --fail --silent --show-error --location https://github.com/kujolang/kujo/releases/download/v1.11.0/kujo-v1.11.0-linux-x64.tar.gz -o "$scratch/kujo.tar.gz"
+          printf 'f9d517b45cfcfb97248002f9564f69300898079f5d79149c9dd31d06827dd3d4  %s\n' "$scratch/kujo.tar.gz" | sha256sum --check
           tar -xzf "$scratch/kujo.tar.gz" -C "$scratch"
           runtime="$(find "$scratch" -type f -name kujo -print -quit)"
           test -n "$runtime"
