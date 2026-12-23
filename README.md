@@ -1,6 +1,6 @@
 # Kujo Kiro
 
-[![Version](https://img.shields.io/badge/version-0.2.0-black)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.1-black)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![built with Kujo](https://img.shields.io/badge/built%20with-Kujo-white.svg)](https://github.com/kujolang/kujo)
 [![Status](https://img.shields.io/badge/Kiro%20CLI-verified-black)](docs/integration-status.md)
@@ -14,7 +14,7 @@ Run local acceptance checks for [Kiro](https://kiro.dev/) specifications. Kujo l
 Use Node.js 22 or newer and [Kujo 1.11.0](https://github.com/kujolang/kujo/releases/tag/v1.11.0). Extract the checksum-verified GitHub release archive or clone the tag to a stable location outside the project you want Kiro to open. [GitHub releases](https://github.com/kujolang/kujo-kiro/releases)
 
 ```sh
-git clone --branch v0.2.0 --single-branch git@github.com:kujolang/kujo-kiro.git
+git clone --branch v0.2.1 --single-branch git@github.com:kujolang/kujo-kiro.git
 cd kujo-kiro
 ./bin/kujo-kiro install --workspace /absolute/path/to/project --kujo "$(command -v kujo)"
 ```

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2026-12-23
+
+- Pin Kujo 1.11.0 and verify its Linux artifact in CI. Offline integration and packaging only. Signed-in Kiro host checks were not repeated.
+
 ## 0.2.0 (2026-12-07)
 
 - Publish the first tagged build for the verified Kiro CLI workflow. The signed-in CLI 3.8.0 fixture verified a spec, retrieved its receipt, and delegated an evidence lookup with one-time approvals.
